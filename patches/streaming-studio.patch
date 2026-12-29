@@ -290,16 +290,33 @@ index bbe0063..c6aeb76 100644
  
 -#define DEFAULT_THEME "com.obsproject.Yami.Original"
 +#define DEFAULT_THEME "studio.streaming.Neon"
+diff --git a/frontend/cmake/ui-dialogs.cmake b/frontend/cmake/ui-dialogs.cmake
+index ec1c96c..067959a 100644
+--- a/frontend/cmake/ui-dialogs.cmake
++++ b/frontend/cmake/ui-dialogs.cmake
+@@ -43,4 +43,8 @@ target_sources(
+     dialogs/OBSRemux.hpp
+     dialogs/OBSWhatsNew.cpp
+     dialogs/OBSWhatsNew.hpp
++    dialogs/StreamReportDialog.cpp
++    dialogs/StreamReportDialog.hpp
++    dialogs/TwitchStatsSetup.cpp
++    dialogs/TwitchStatsSetup.hpp
+ )
 diff --git a/frontend/cmake/ui-utility.cmake b/frontend/cmake/ui-utility.cmake
-index 387385d..526e895 100644
+index 387385d..12ab492 100644
 --- a/frontend/cmake/ui-utility.cmake
 +++ b/frontend/cmake/ui-utility.cmake
-@@ -43,6 +43,8 @@ target_sources(
+@@ -43,6 +43,12 @@ target_sources(
      utility/QuickTransition.hpp
      utility/RemoteTextThread.cpp
      utility/RemoteTextThread.hpp
++    utility/StreamReport.cpp
++    utility/StreamReport.hpp
 +    utility/StudioUpdater.cpp
 +    utility/StudioUpdater.hpp
++    utility/TwitchStats.cpp
++    utility/TwitchStats.hpp
      utility/RemuxEntryPathItemDelegate.cpp
      utility/RemuxEntryPathItemDelegate.hpp
      utility/RemuxQueueModel.cpp
@@ -4943,19 +4960,81 @@ index 6115c4e..f95b8e8 100644
        VALUE "LegalCopyright", "${OBS_LEGAL_COPYRIGHT}"
      END
    END
+diff --git a/frontend/components/VolumeMeter.cpp b/frontend/components/VolumeMeter.cpp
+index 7348cff..8b8a361 100644
+--- a/frontend/components/VolumeMeter.cpp
++++ b/frontend/components/VolumeMeter.cpp
+@@ -10,6 +10,7 @@
+ #include "moc_VolumeMeter.cpp"
+ 
+ QPointer<QTimer> VolumeMeter::updateTimer = nullptr;
++int VolumeMeter::updateInterval = 33;
+ 
+ namespace {
+ constexpr int INDICATOR_THICKNESS = 3;
+@@ -331,11 +332,13 @@ VolumeMeter::VolumeMeter(QWidget *parent, obs_source_t *source)
+ 
+ 	if (!updateTimer) {
+ 		updateTimer = new QTimer(qApp);
+-		updateTimer->setTimerType(Qt::PreciseTimer);
+-		updateTimer->start(16);
++		updateTimer->start(updateInterval);
+ 	}
+ 
+ 	connect(updateTimer, &QTimer::timeout, this, [this]() {
++		if (!isVisible() || window()->isMinimized()) {
++			return;
++		}
+ 		if (needLayoutChange()) {
+ 			doLayout();
+ 			update();
+@@ -355,6 +358,14 @@ VolumeMeter::VolumeMeter(QWidget *parent, obs_source_t *source)
+ 	doLayout();
+ }
+ 
++void VolumeMeter::setUpdateInterval(int milliseconds)
++{
++	updateInterval = milliseconds;
++	if (updateTimer) {
++		updateTimer->setInterval(milliseconds);
++	}
++}
++
+ VolumeMeter::~VolumeMeter()
+ {
+ 	obs_volmeter_remove_callback(obsVolumeMeter, obsVolMeterChanged, this);
+diff --git a/frontend/components/VolumeMeter.hpp b/frontend/components/VolumeMeter.hpp
+index 2af0c10..4db91ab 100644
+--- a/frontend/components/VolumeMeter.hpp
++++ b/frontend/components/VolumeMeter.hpp
+@@ -48,6 +48,7 @@ private:
+ 	OBSVolMeter obsVolumeMeter;
+ 
+ 	static QPointer<QTimer> updateTimer;
++	static int updateInterval;
+ 
+ 	static void obsVolMeterChanged(void *data, const float magnitude[MAX_AUDIO_CHANNELS],
+ 				       const float peak[MAX_AUDIO_CHANNELS], const float inputPeak[MAX_AUDIO_CHANNELS]);
+@@ -138,6 +139,7 @@ private:
+ 
+ public:
+ 	explicit VolumeMeter(QWidget *parent = nullptr, obs_source_t *source = nullptr);
++	static void setUpdateInterval(int milliseconds);
+ 	~VolumeMeter();
+ 
+ 	void setLevels(const float magnitude[MAX_AUDIO_CHANNELS], const float peak[MAX_AUDIO_CHANNELS],
 diff --git a/frontend/data/NEUERUNGEN.txt b/frontend/data/NEUERUNGEN.txt
 new file mode 100644
-index 0000000..49fffcd
+index 0000000..ad7d388
 --- /dev/null
 +++ b/frontend/data/NEUERUNGEN.txt
-@@ -0,0 +1,7 @@
+@@ -0,0 +1,6 @@
 +Neu in dieser Version:
-+- Komplett neuer Aufbau mit eigener Kopfleiste, Seitenleiste und Szenen als Kacheln
-+- Neues Icon, neue Symbole und neue Farben
-+- Live- und Aufnahmezeit stehen immer oben im Fenster
-+- Twitch-Docks lassen sich mit einem Klick ein- und ausblenden
-+- Möglicher Absturz beim Start mit offenen Browser-Docks behoben
-+- Absturz beim Start unter Windows behoben
++- Stream-Bericht nach jedem Stream: Zuschauer, Dauer, Clips, Ausfälle, Subs, Follower und Bits
++- Streamzeit, Aufnahmezeit, CPU und FPS stehen jetzt auch oben in der Kopfleiste
++- Sparmodus: Vorschau und Pegel brauchen weniger CPU, vor allem während du spielst
++- Ausgeblendete Twitch-Docks laufen nicht mehr im Hintergrund weiter
++- Bietet an, den Stream von der NVIDIA-Grafikkarte statt der CPU berechnen zu lassen
 diff --git a/frontend/data/license/Inter-OFL.txt b/frontend/data/license/Inter-OFL.txt
 new file mode 100644
 index 0000000..9b2ca37
@@ -5055,7 +5134,7 @@ index 0000000..9b2ca37
 +FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 +OTHER DEALINGS IN THE FONT SOFTWARE.
 diff --git a/frontend/data/locale/de-DE.ini b/frontend/data/locale/de-DE.ini
-index 537bf86..59e1875 100644
+index 537bf86..c59c01f 100644
 --- a/frontend/data/locale/de-DE.ini
 +++ b/frontend/data/locale/de-DE.ini
 @@ -110,12 +110,12 @@ Grid="Raster"
@@ -5249,7 +5328,7 @@ index 537bf86..59e1875 100644
  PluginManager.Section.Missing.Title="Fehlend"
  PluginManager.Section.Missing.Description="Diese Plugins wurden zuvor installiert, können aber nicht mehr gefunden werden."
  PluginManager.Button.Enable="Plugin \"%1\" aktivieren"
-@@ -1358,3 +1358,28 @@ EncoderMissing.NVENC.Reason.DriverOutdated="Veraltete Grafiktreiber"
+@@ -1358,3 +1358,77 @@ EncoderMissing.NVENC.Reason.DriverOutdated="Veraltete Grafiktreiber"
  EncoderMissing.NVENC.Reason.NoSupportedDevices="Keine NVIDIA-Geräte mit NVENC-Unterstützung gefunden"
  EncoderMissing.NVENC.Reason.SessionLimitExceeded="Kodierer-Sitzungslimit überschritten"
  EncoderMissing.NVENC.Reason.AV1Unsupported="Die AV1-Kodierung wird von keiner installierten NVIDIA-Grafikkarte unterstützt"
@@ -5278,8 +5357,57 @@ index 537bf86..59e1875 100644
 +StudioHeader.Transitions="Übergänge"
 +StudioHeader.StudioMode="Vorschau"
 +StudioHeader.Settings="Optionen"
++StudioHeader.StreamTime="Streamzeit"
++StudioHeader.RecordTime="Aufnahmezeit"
++StudioHeader.Cpu="CPU-Auslastung von Streaming Studio"
++StudioHeader.Fps="Bilder pro Sekunde"
++StudioHeader.Reconnecting="VERBINDET NEU"
++StudioHeader.Saver="Sparmodus (weniger CPU)"
++StudioEncoder.Title="Weniger CPU-Last"
++StudioEncoder.Text="Dein Stream wird gerade von der CPU berechnet. Deine NVIDIA-Grafikkarte kann das übernehmen und entlastet die CPU deutlich.\n\nJetzt umstellen?"
++StudioEncoder.Advanced="Dein Stream wird gerade von der CPU berechnet (x264). Deine NVIDIA-Grafikkarte kann das übernehmen.\n\nDu findest es unter Einstellungen > Ausgabe > Streamen > Video-Encoder: NVIDIA NVENC H.264."
++StreamReport.Title="Stream-Bericht"
++StreamReport.Heading="Dein Stream im Überblick"
++StreamReport.Range="%1, %2 bis %3 Uhr"
++StreamReport.Duration="Dauer"
++StreamReport.Viewers="Ø Zuschauer"
++StreamReport.ViewersText="%1 (höchstens %2)"
++StreamReport.Peak="Höchstens %1"
++StreamReport.Followers="Neue Follower"
++StreamReport.Subs="Neue Subs"
++StreamReport.SubsText="%1 (davon %2 verschenkt), dazu %3 verlängert"
++StreamReport.SubsDetail="%1 verschenkt, %2 verlängert"
++StreamReport.Bits="Bits"
++StreamReport.Clips="Clips"
++StreamReport.Replays="Gespeicherte Replays"
++StreamReport.Outages="Ausfälle"
++StreamReport.NoOutages="Keine Ausfälle. Der Stream lief sauber durch."
++StreamReport.Dropped="Verlorene Bilder"
++StreamReport.Frames="%1 Bilder"
++StreamReport.Outage.Connection="Verbindung zu Twitch getrennt, nach %1 s wieder da"
++StreamReport.Outage.Network="Internet zu langsam: %1 Bilder verloren in %2 s"
++StreamReport.Outage.Encoder="Encoder überlastet: %1 Bilder ausgelassen in %2 s"
++StreamReport.Outage.Render="Grafikkarte überlastet: %1 Bilder zu spät in %2 s"
++StreamReport.Outage.Ended="Stream wurde abgebrochen: %1"
++StreamReport.NotConnected="Zuschauer, Follower, Subs, Bits und Clips kommen von Twitch. Dafür musst du dein Konto einmal verbinden. Follower und Clips lassen sich für diesen Stream dann noch nachladen."
++StreamReport.Loading="Die Zahlen von Twitch werden geladen …"
++StreamReport.ChatGaps="Der Chat war zeitweise nicht erreichbar. Subs und Bits können deshalb unvollständig sein."
++StreamReport.Expired="Die Verbindung zu Twitch ist abgelaufen. Bitte verbinde dein Konto neu."
++StreamReport.Unreachable="Twitch war nicht erreichbar."
++StreamReport.Connect="Twitch-Zahlen verbinden …"
++StreamReport.Overview="Übersicht auf Twitch"
++StreamReport.Folder="Stream-Berichte öffnen"
++TwitchStats.Title="Twitch-Zahlen verbinden"
++TwitchStats.Info="<b>Das machst du nur einmal:</b><ol><li>Klick auf <b>Twitch-Seite öffnen</b> und melde dich an.</li><li>Name: zum Beispiel <b>Streaming Studio S0LD</b> (muss einmalig sein)</li><li>OAuth-Redirect-URL: <b>http://localhost</b></li><li>Kategorie: <b>Broadcaster Suite</b></li><li>Client-Typ: <b>Öffentlich</b> (Public)</li><li>Klick auf <b>Erstellen</b>, danach auf <b>Verwalten</b>. Kopiere die <b>Client-ID</b> und füge sie hier ein.</li></ol>Ein Passwort oder Client-Geheimnis wird nicht gebraucht."
++TwitchStats.Console="Twitch-Seite öffnen"
++TwitchStats.ClientId="Client-ID"
++TwitchStats.Connect="Verbinden"
++TwitchStats.Requesting="Verbindung wird vorbereitet …"
++TwitchStats.Waiting="Bestätige jetzt im Browser den Code <b>%1</b>. Danach geht es hier von selbst weiter."
++TwitchStats.BadClientId="Twitch hat die Client-ID nicht angenommen. Prüfe, ob sie vollständig ist und der Client-Typ auf „Öffentlich“ steht."
++TwitchStats.Failed="Das hat nicht geklappt oder der Code ist abgelaufen. Klick noch einmal auf Verbinden."
 diff --git a/frontend/data/locale/en-US.ini b/frontend/data/locale/en-US.ini
-index 3046ec3..5246390 100644
+index 3046ec3..f8f1094 100644
 --- a/frontend/data/locale/en-US.ini
 +++ b/frontend/data/locale/en-US.ini
 @@ -124,16 +124,16 @@ ComingSoon="Coming Soon"
@@ -5493,7 +5621,7 @@ index 3046ec3..5246390 100644
  PluginManager.Section.Missing.Title="Missing"
  PluginManager.Section.Missing.Description="These plugins were previously installed but can no longer be found."
  PluginManager.Button.Enable="Enable %1 plugin"
-@@ -1727,3 +1727,28 @@ EncoderMissing.NVENC.Reason.DriverOutdated="Outdated driver"
+@@ -1727,3 +1727,77 @@ EncoderMissing.NVENC.Reason.DriverOutdated="Outdated driver"
  EncoderMissing.NVENC.Reason.NoSupportedDevices="No NVIDIA devices with NVENC support found"
  EncoderMissing.NVENC.Reason.SessionLimitExceeded="Encoder session limit exceeded"
  EncoderMissing.NVENC.Reason.AV1Unsupported="AV1 encoding is not supported by any of the system's NVIDIA GPUs"
@@ -5522,6 +5650,55 @@ index 3046ec3..5246390 100644
 +StudioHeader.Transitions="Transitions"
 +StudioHeader.StudioMode="Studio"
 +StudioHeader.Settings="Settings"
++StudioHeader.StreamTime="Stream time"
++StudioHeader.RecordTime="Recording time"
++StudioHeader.Cpu="CPU usage of Streaming Studio"
++StudioHeader.Fps="Frames per second"
++StudioHeader.Reconnecting="RECONNECTING"
++StudioHeader.Saver="Saver mode (less CPU)"
++StudioEncoder.Title="Less CPU load"
++StudioEncoder.Text="Your stream is currently encoded by the CPU. Your NVIDIA graphics card can do this and take a lot of load off the CPU.\n\nSwitch now?"
++StudioEncoder.Advanced="Your stream is currently encoded by the CPU (x264). Your NVIDIA graphics card can do this.\n\nYou find it in Settings > Output > Streaming > Video Encoder: NVIDIA NVENC H.264."
++StreamReport.Title="Stream report"
++StreamReport.Heading="Your stream at a glance"
++StreamReport.Range="%1, %2 to %3"
++StreamReport.Duration="Duration"
++StreamReport.Viewers="Average viewers"
++StreamReport.ViewersText="%1 (peak %2)"
++StreamReport.Peak="Peak %1"
++StreamReport.Followers="New followers"
++StreamReport.Subs="New subs"
++StreamReport.SubsText="%1 (%2 gifted), %3 renewals"
++StreamReport.SubsDetail="%1 gifted, %2 renewed"
++StreamReport.Bits="Bits"
++StreamReport.Clips="Clips"
++StreamReport.Replays="Saved replays"
++StreamReport.Outages="Outages"
++StreamReport.NoOutages="No outages. The stream ran smoothly."
++StreamReport.Dropped="Lost frames"
++StreamReport.Frames="%1 frames"
++StreamReport.Outage.Connection="Connection to Twitch lost, back after %1 s"
++StreamReport.Outage.Network="Internet too slow: %1 frames lost in %2 s"
++StreamReport.Outage.Encoder="Encoder overloaded: %1 frames skipped in %2 s"
++StreamReport.Outage.Render="Graphics card overloaded: %1 frames late in %2 s"
++StreamReport.Outage.Ended="Stream was aborted: %1"
++StreamReport.NotConnected="Viewers, followers, subs, bits and clips come from Twitch. Connect your account once to see them. Followers and clips can still be loaded for this stream afterwards."
++StreamReport.Loading="Loading the numbers from Twitch..."
++StreamReport.ChatGaps="The chat was unavailable for a while, so subs and bits may be incomplete."
++StreamReport.Expired="The connection to Twitch has expired. Please connect your account again."
++StreamReport.Unreachable="Twitch could not be reached."
++StreamReport.Connect="Connect Twitch numbers..."
++StreamReport.Overview="Overview on Twitch"
++StreamReport.Folder="Open stream reports"
++TwitchStats.Title="Connect Twitch numbers"
++TwitchStats.Info="<b>You do this only once:</b><ol><li>Click <b>Open Twitch page</b> and sign in.</li><li>Name: for example <b>Streaming Studio</b> plus your name (must be unique)</li><li>OAuth Redirect URL: <b>http://localhost</b></li><li>Category: <b>Broadcaster Suite</b></li><li>Client Type: <b>Public</b></li><li>Click <b>Create</b>, then <b>Manage</b>. Copy the <b>Client ID</b> and paste it here.</li></ol>No password or client secret is needed."
++TwitchStats.Console="Open Twitch page"
++TwitchStats.ClientId="Client ID"
++TwitchStats.Connect="Connect"
++TwitchStats.Requesting="Preparing the connection..."
++TwitchStats.Waiting="Now confirm the code <b>%1</b> in the browser. This window then continues by itself."
++TwitchStats.BadClientId="Twitch did not accept the client ID. Check that it is complete and that the client type is Public."
++TwitchStats.Failed="That did not work or the code has expired. Click Connect again."
 diff --git a/frontend/data/themes/Neon/checkbox_checked.svg b/frontend/data/themes/Neon/checkbox_checked.svg
 new file mode 100644
 index 0000000..47cde74
@@ -5909,10 +6086,10 @@ index 0000000..5f70137
 +<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#E6E9F5" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.500h3.500L12 5.500v13L7.500 14.500H4z M15.500 9a4.500 4.500 0 0 1 0 6 M18.500 6.500a8.500 8.500 0 0 1 0 11"/></svg>
 diff --git a/frontend/data/themes/Yami_Neon.ovt b/frontend/data/themes/Yami_Neon.ovt
 new file mode 100644
-index 0000000..51596ba
+index 0000000..238117f
 --- /dev/null
 +++ b/frontend/data/themes/Yami_Neon.ovt
-@@ -0,0 +1,642 @@
+@@ -0,0 +1,685 @@
 +/* Streaming Studio - Neon
 + * Variant of Yami (OBS Studio, GPLv2). Dark blue-black surfaces, cyan for
 + * selection and focus, magenta only for "on air" states. */
@@ -6555,6 +6732,49 @@ index 0000000..51596ba
 +/* Same color for going live everywhere */
 +#streamButton { background-color: var(--magenta); border-color: var(--magenta); color: #16020D; }
 +#streamButton:hover { background-color: #FF6BB8; border-color: #FF6BB8; color: #16020D; }
++
++/* Numbers in the header */
++#studioStats {
++    background: var(--grey6);
++    border: 1px solid var(--border_color);
++    border-radius: 13px;
++}
++
++#studioStats QLabel {
++    background: transparent;
++    padding: 4px 0px;
++    color: var(--text);
++}
++
++#studioStats #studioStreamTime,
++#studioStats #studioRecordTime {
++    color: var(--text_disabled);
++}
++
++#studioStats #studioStreamTime.on-air { color: #FF6BB8; }
++#studioStats #studioRecordTime.recording { color: var(--red1); }
++
++#studioStatus.warning {
++    background: var(--yellow6);
++    border-color: var(--yellow2);
++    color: var(--text_light);
++}
++
++/* Stream report */
++#streamReportTitle { font-size: 17pt; font-weight: bold; }
++#streamReportSubtitle { color: var(--text_muted); }
++
++.report-tile {
++    background: var(--grey5);
++    border: 1px solid var(--border_color);
++    border-left: 4px solid var(--cyan);
++    border-top-right-radius: 14px;
++    border-bottom-right-radius: 14px;
++}
++
++.report-tile QLabel { background: transparent; }
++.report-name { color: var(--text_muted); }
++.report-value { font-size: 18pt; font-weight: bold; color: var(--text_light); }
 diff --git a/frontend/data/update.cmd b/frontend/data/update.cmd
 new file mode 100644
 index 0000000..4394c7b
@@ -6612,6 +6832,241 @@ index 74b3e58..f14e1e7 100644
  		return;
  	}
  
+diff --git a/frontend/dialogs/StreamReportDialog.cpp b/frontend/dialogs/StreamReportDialog.cpp
+new file mode 100644
+index 0000000..3889768
+--- /dev/null
++++ b/frontend/dialogs/StreamReportDialog.cpp
+@@ -0,0 +1,191 @@
++#include "StreamReportDialog.hpp"
++
++#include <OBSApp.hpp>
++
++#include <qt-wrappers.hpp>
++
++#include <QClipboard>
++#include <QDesktopServices>
++#include <QDir>
++#include <QFileInfo>
++#include <QGridLayout>
++#include <QLabel>
++#include <QPushButton>
++#include <QTextBrowser>
++#include <QUrl>
++#include <QVBoxLayout>
++
++#include "moc_StreamReportDialog.cpp"
++
++StreamReportDialog::StreamReportDialog(StreamReport *report, QWidget *parent) : QDialog(parent)
++{
++	setObjectName("streamReport");
++	setWindowTitle(QTStr("StreamReport.Title"));
++	setWindowFlags(windowFlags() & ~Qt::WindowContextHelpButtonHint);
++	setAttribute(Qt::WA_DeleteOnClose);
++	resize(760, 640);
++
++	QLabel *title = new QLabel(QTStr("StreamReport.Heading"), this);
++	title->setObjectName("streamReportTitle");
++	subtitle = new QLabel(this);
++	subtitle->setObjectName("streamReportSubtitle");
++
++	const char *names[TileCount] = {"StreamReport.Duration", "StreamReport.Viewers", "StreamReport.Followers",
++					"StreamReport.Subs",     "StreamReport.Bits",    "StreamReport.Clips",
++					"StreamReport.Outages",  "StreamReport.Dropped"};
++	QGridLayout *grid = new QGridLayout();
++	grid->setSpacing(8);
++	for (int i = 0; i < TileCount; i++) {
++		QFrame *tile = new QFrame(this);
++		tile->setProperty("class", "report-tile");
++		QLabel *name = new QLabel(QTStr(names[i]), tile);
++		name->setProperty("class", "report-name");
++		values[i] = new QLabel(tile);
++		values[i]->setProperty("class", "report-value");
++		details[i] = new QLabel(tile);
++		details[i]->setProperty("class", "report-name");
++
++		QVBoxLayout *layout = new QVBoxLayout(tile);
++		layout->setContentsMargins(14, 10, 14, 10);
++		layout->setSpacing(2);
++		layout->addWidget(name);
++		layout->addWidget(values[i]);
++		layout->addWidget(details[i]);
++		grid->addWidget(tile, i / 4, i % 4);
++		grid->setColumnStretch(i % 4, 1);
++	}
++
++	note = new QLabel(this);
++	note->setWordWrap(true);
++
++	list = new QTextBrowser(this);
++	list->setOpenExternalLinks(true);
++
++	connectButton = new QPushButton(QTStr("StreamReport.Connect"), this);
++	overviewButton = new QPushButton(QTStr("StreamReport.Overview"), this);
++	QPushButton *folderButton = new QPushButton(QTStr("StreamReport.Folder"), this);
++	QPushButton *copyButton = new QPushButton(QTStr("Copy"), this);
++	QPushButton *closeButton = new QPushButton(QTStr("Close"), this);
++	closeButton->setDefault(true);
++
++	QHBoxLayout *buttons = new QHBoxLayout();
++	buttons->addWidget(connectButton);
++	buttons->addWidget(overviewButton);
++	buttons->addWidget(folderButton);
++	buttons->addStretch(1);
++	buttons->addWidget(copyButton);
++	buttons->addWidget(closeButton);
++
++	QVBoxLayout *layout = new QVBoxLayout(this);
++	layout->setContentsMargins(18, 16, 18, 16);
++	layout->setSpacing(10);
++	layout->addWidget(title);
++	layout->addWidget(subtitle);
++	layout->addLayout(grid);
++	layout->addWidget(note);
++	layout->addWidget(list, 1);
++	layout->addLayout(buttons);
++
++	connect(connectButton, &QPushButton::clicked, report, [this, report]() { report->setupTwitch(this); });
++	connect(overviewButton, &QPushButton::clicked, this, [this]() {
++		QDesktopServices::openUrl(
++			QUrl("https://dashboard.twitch.tv/u/" + data.twitch.login + "/stream-summary"));
++	});
++	connect(folderButton, &QPushButton::clicked, this,
++		[]() { QDesktopServices::openUrl(QUrl::fromLocalFile(StreamReport::folder())); });
++	connect(copyButton, &QPushButton::clicked, this,
++		[this]() { QGuiApplication::clipboard()->setText(data.toText()); });
++	connect(closeButton, &QPushButton::clicked, this, &QDialog::close);
++}
++
++void StreamReportDialog::setTile(Tile tile, const QString &value, const QString &detail)
++{
++	values[tile]->setText(value);
++	details[tile]->setText(detail);
++}
++
++void StreamReportDialog::setData(const StreamReportData &newData)
++{
++	data = newData;
++	const QLocale locale;
++	const TwitchNumbers &twitch = data.twitch;
++	const QString unknown = data.twitchPending ? "…" : "–";
++	const bool ready = data.twitchConnected && !data.twitchPending;
++
++	subtitle->setText(QTStr("StreamReport.Range")
++				  .arg(locale.toString(data.start.date(), QLocale::LongFormat))
++				  .arg(data.start.toString("HH:mm"))
++				  .arg(data.end.toString("HH:mm")));
++
++	setTile(Duration, data.duration());
++	if (ready && twitch.samples) {
++		setTile(Viewers, locale.toString(twitch.averageViewers, 'f', 1),
++			QTStr("StreamReport.Peak").arg(twitch.peakViewers));
++	} else {
++		setTile(Viewers, unknown);
++	}
++	setTile(Followers, ready && twitch.followersKnown ? QString::number(twitch.newFollowers) : unknown);
++	if (ready && twitch.chatKnown) {
++		setTile(Subs, QString::number(twitch.newSubs),
++			QTStr("StreamReport.SubsDetail").arg(twitch.giftedSubs).arg(twitch.resubs));
++		setTile(Bits, locale.toString(twitch.bits));
++	} else {
++		setTile(Subs, unknown);
++		setTile(Bits, unknown);
++	}
++	setTile(Clips, ready && twitch.clipsKnown ? QString::number(twitch.clips.size()) : unknown);
++	setTile(Outages, QString::number(data.outages.size()));
++	setTile(Dropped,
++		locale.toString(data.totalFrames ? 100.0 * data.droppedFrames / data.totalFrames : 0.0, 'f', 2) + " %",
++		QTStr("StreamReport.Frames").arg(data.droppedFrames));
++
++	QString message;
++	if (!data.twitchConnected) {
++		message = QTStr("StreamReport.NotConnected");
++	} else if (data.twitchPending) {
++		message = QTStr("StreamReport.Loading");
++	} else if (!twitch.error.isEmpty()) {
++		message = twitch.error;
++	} else if (twitch.chatGaps) {
++		message = QTStr("StreamReport.ChatGaps");
++	}
++	note->setText(message);
++	note->setVisible(!message.isEmpty());
++	connectButton->setVisible(!data.twitchConnected || (ready && !twitch.error.isEmpty()));
++	overviewButton->setVisible(!twitch.login.isEmpty());
++
++	QString html;
++	auto heading = [&html](const char *name) { html += "<h3>" + QTStr(name).toHtmlEscaped() + "</h3>"; };
++
++	heading("StreamReport.Outages");
++	if (data.outages.isEmpty()) {
++		html += "<p>" + QTStr("StreamReport.NoOutages").toHtmlEscaped() + "</p>";
++	}
++	for (const StreamOutage &outage : data.outages) {
++		html += "<p>" + outage.time.toString("HH:mm:ss") + "&nbsp;&nbsp;" + outage.text.toHtmlEscaped() + "</p>";
++	}
++
++	if (!twitch.clips.isEmpty()) {
++		heading("StreamReport.Clips");
++		for (const TwitchClip &clip : twitch.clips) {
++			const QString name = clip.title.toHtmlEscaped();
++			const bool link = clip.url.startsWith("https://");
++			html += "<p>" +
++				(link ? "<a href=\"" + clip.url.toHtmlEscaped() + "\">" + name + "</a>" : name) +
++				" – " + clip.creator.toHtmlEscaped() + "</p>";
++		}
++	}
++	if (!data.replays.isEmpty()) {
++		heading("StreamReport.Replays");
++		for (const QString &replay : data.replays) {
++			html += "<p><a href=\"" +
++				QUrl::fromLocalFile(replay).toString(QUrl::FullyEncoded).toHtmlEscaped() + "\">" +
++				QFileInfo(replay).fileName().toHtmlEscaped() + "</a></p>";
++		}
++	}
++	if (!twitch.followerNames.isEmpty()) {
++		heading("StreamReport.Followers");
++		html += "<p>" + twitch.followerNames.join(", ").toHtmlEscaped() + "</p>";
++	}
++	list->setHtml(html);
++}
+diff --git a/frontend/dialogs/StreamReportDialog.hpp b/frontend/dialogs/StreamReportDialog.hpp
+new file mode 100644
+index 0000000..cfedc26
+--- /dev/null
++++ b/frontend/dialogs/StreamReportDialog.hpp
+@@ -0,0 +1,32 @@
++#pragma once
++
++#include <utility/StreamReport.hpp>
++
++#include <QDialog>
++
++class QGridLayout;
++class QLabel;
++class QPushButton;
++class QTextBrowser;
++
++class StreamReportDialog : public QDialog {
++	Q_OBJECT
++
++	enum Tile { Duration, Viewers, Followers, Subs, Bits, Clips, Outages, Dropped, TileCount };
++
++	StreamReportData data;
++	QLabel *subtitle;
++	QLabel *values[TileCount];
++	QLabel *details[TileCount];
++	QLabel *note;
++	QTextBrowser *list;
++	QPushButton *connectButton;
++	QPushButton *overviewButton;
++
++	void setTile(Tile tile, const QString &value, const QString &detail = QString());
++
++public:
++	StreamReportDialog(StreamReport *report, QWidget *parent);
++
++	void setData(const StreamReportData &data);
++};
 diff --git a/frontend/dialogs/TwitchConnect.cpp b/frontend/dialogs/TwitchConnect.cpp
 new file mode 100644
 index 0000000..6288a58
@@ -6769,6 +7224,264 @@ index 0000000..9457397
 +
 +	void done(int result) override;
 +};
+diff --git a/frontend/dialogs/TwitchStatsSetup.cpp b/frontend/dialogs/TwitchStatsSetup.cpp
+new file mode 100644
+index 0000000..a005a71
+--- /dev/null
++++ b/frontend/dialogs/TwitchStatsSetup.cpp
+@@ -0,0 +1,169 @@
++#include "TwitchStatsSetup.hpp"
++
++#include <OBSApp.hpp>
++#include <utility/RemoteTextThread.hpp>
++
++#include <json11.hpp>
++#include <qt-wrappers.hpp>
++
++#include <QDesktopServices>
++#include <QHBoxLayout>
++#include <QLabel>
++#include <QLineEdit>
++#include <QPushButton>
++#include <QRegularExpression>
++#include <QRegularExpressionValidator>
++#include <QTimer>
++#include <QUrl>
++#include <QVBoxLayout>
++
++#include "moc_TwitchStatsSetup.cpp"
++
++namespace {
++constexpr const char *kScopes = "moderator%3Aread%3Afollowers%20chat%3Aread";
++constexpr const char *kForm = "application/x-www-form-urlencoded";
++} // namespace
++
++TwitchStatsSetup::TwitchStatsSetup(QWidget *parent) : QDialog(parent)
++{
++	setWindowTitle(QTStr("TwitchStats.Title"));
++	setWindowFlags(windowFlags() & ~Qt::WindowContextHelpButtonHint);
++	setMinimumWidth(560);
++
++	QLabel *info = new QLabel(QTStr("TwitchStats.Info"), this);
++	info->setWordWrap(true);
++	info->setTextInteractionFlags(Qt::TextBrowserInteraction);
++
++	QPushButton *console = new QPushButton(QTStr("TwitchStats.Console"), this);
++	console->setAutoDefault(false);
++
++	clientId = new QLineEdit(this);
++	clientId->setPlaceholderText(QTStr("TwitchStats.ClientId"));
++	clientId->setText(QString::fromStdString(TwitchCredentials::load().clientId));
++	clientId->setValidator(
++		new QRegularExpressionValidator(QRegularExpression("\\s*[A-Za-z0-9]{0,64}\\s*"), clientId));
++
++	status = new QLabel(this);
++	status->setWordWrap(true);
++	status->setTextInteractionFlags(Qt::TextSelectableByMouse);
++
++	connectButton = new QPushButton(QTStr("TwitchStats.Connect"), this);
++	connectButton->setDefault(true);
++	QPushButton *cancel = new QPushButton(QTStr("Cancel"), this);
++	cancel->setAutoDefault(false);
++
++	QHBoxLayout *buttons = new QHBoxLayout();
++	buttons->addStretch(1);
++	buttons->addWidget(cancel);
++	buttons->addWidget(connectButton);
++
++	QVBoxLayout *layout = new QVBoxLayout(this);
++	layout->setSpacing(12);
++	layout->addWidget(info);
++	layout->addWidget(console, 0, Qt::AlignLeft);
++	layout->addWidget(clientId);
++	layout->addWidget(status);
++	layout->addLayout(buttons);
++
++	pollTimer = new QTimer(this);
++	pollTimer->setSingleShot(true);
++
++	auto updateButton = [this]() { connectButton->setEnabled(clientId->text().trimmed().size() >= 20); };
++	updateButton();
++	connect(clientId, &QLineEdit::textChanged, this, updateButton);
++	connect(console, &QPushButton::clicked, this,
++		[]() { QDesktopServices::openUrl(QUrl("https://dev.twitch.tv/console/apps/create")); });
++	connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
++	connect(connectButton, &QPushButton::clicked, this, &TwitchStatsSetup::requestCode);
++	connect(pollTimer, &QTimer::timeout, this, &TwitchStatsSetup::poll);
++}
++
++TwitchStatsSetup::~TwitchStatsSetup()
++{
++	if (thread) {
++		thread->wait();
++	}
++}
++
++void TwitchStatsSetup::post(const std::string &url, const std::string &body,
++			    void (TwitchStatsSetup::*handler)(long, const std::string &))
++{
++	if (thread) {
++		thread->wait();
++	}
++	thread = QThread::create([this, url, body, handler]() {
++		std::string text;
++		std::string error;
++		long code = 0;
++		GetRemoteFile(url.c_str(), text, error, &code, kForm, "POST", body.c_str(), {}, nullptr, 10, false);
++		QMetaObject::invokeMethod(
++			this, [this, handler, code, text]() { (this->*handler)(code, text); }, Qt::QueuedConnection);
++	});
++	connect(thread, &QThread::finished, thread, &QObject::deleteLater);
++	thread->start();
++}
++
++void TwitchStatsSetup::showError(const QString &text)
++{
++	status->setText(text);
++	clientId->setEnabled(true);
++	connectButton->setEnabled(true);
++}
++
++void TwitchStatsSetup::requestCode()
++{
++	result = {};
++	result.clientId = clientId->text().trimmed().toStdString();
++	clientId->setEnabled(false);
++	connectButton->setEnabled(false);
++	status->setText(QTStr("TwitchStats.Requesting"));
++	post("https://id.twitch.tv/oauth2/device",
++	     "client_id=" + result.clientId + "&scopes=" + kScopes, &TwitchStatsSetup::codeReceived);
++}
++
++void TwitchStatsSetup::codeReceived(long code, const std::string &text)
++{
++	std::string error;
++	const json11::Json json = json11::Json::parse(text, error);
++	const QUrl url(QString::fromStdString(json["verification_uri"].string_value()));
++	deviceCode = json["device_code"].string_value();
++
++	if (code != 200 || deviceCode.empty() || url.scheme() != "https" ||
++	    !(url.host() == "twitch.tv" || url.host().endsWith(".twitch.tv"))) {
++		showError(code ? QTStr("TwitchStats.BadClientId") : QTStr("StreamReport.Unreachable"));
++		return;
++	}
++
++	status->setText(QTStr("TwitchStats.Waiting").arg(QString::fromStdString(json["user_code"].string_value())));
++	pollTimer->setInterval(qBound(3, json["interval"].int_value(), 30) * 1000);
++	pollTimer->start();
++	QDesktopServices::openUrl(url);
++}
++
++void TwitchStatsSetup::poll()
++{
++	post("https://id.twitch.tv/oauth2/token",
++	     "client_id=" + result.clientId + "&scopes=" + kScopes +
++		     "&device_code=" + QUrl::toPercentEncoding(QString::fromStdString(deviceCode)).toStdString() +
++		     "&grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code",
++	     &TwitchStatsSetup::tokenReceived);
++}
++
++void TwitchStatsSetup::tokenReceived(long code, const std::string &text)
++{
++	std::string error;
++	const json11::Json json = json11::Json::parse(text, error);
++
++	if (code == 200 && !json["access_token"].string_value().empty()) {
++		result.accessToken = json["access_token"].string_value();
++		result.refreshToken = json["refresh_token"].string_value();
++		accept();
++		return;
++	}
++	/* No answer at all is only a short network problem */
++	if (code == 0 || json["message"].string_value() == "authorization_pending") {
++		pollTimer->start();
++		return;
++	}
++	showError(QTStr("TwitchStats.Failed"));
++}
+diff --git a/frontend/dialogs/TwitchStatsSetup.hpp b/frontend/dialogs/TwitchStatsSetup.hpp
+new file mode 100644
+index 0000000..9412275
+--- /dev/null
++++ b/frontend/dialogs/TwitchStatsSetup.hpp
+@@ -0,0 +1,38 @@
++#pragma once
++
++#include <utility/TwitchStats.hpp>
++
++#include <QDialog>
++#include <QPointer>
++
++class QLabel;
++class QLineEdit;
++class QPushButton;
++class QTimer;
++
++/* Signs in with the device code flow of Twitch, which needs only the public client ID */
++class TwitchStatsSetup : public QDialog {
++	Q_OBJECT
++
++	QLineEdit *clientId;
++	QLabel *status;
++	QPushButton *connectButton;
++	QTimer *pollTimer;
++	QPointer<QThread> thread;
++	std::string deviceCode;
++	TwitchCredentials result;
++
++	void requestCode();
++	void codeReceived(long status, const std::string &text);
++	void poll();
++	void tokenReceived(long status, const std::string &text);
++	void post(const std::string &url, const std::string &body,
++		  void (TwitchStatsSetup::*handler)(long, const std::string &));
++	void showError(const QString &text);
++
++public:
++	explicit TwitchStatsSetup(QWidget *parent);
++	~TwitchStatsSetup() override;
++
++	const TwitchCredentials &credentials() const { return result; }
++};
+diff --git a/frontend/docks/BrowserDock.cpp b/frontend/docks/BrowserDock.cpp
+index 1f7c1d2..149f647 100644
+--- a/frontend/docks/BrowserDock.cpp
++++ b/frontend/docks/BrowserDock.cpp
+@@ -1,6 +1,7 @@
+ #include "BrowserDock.hpp"
+ 
+ #include <QCloseEvent>
++#include <QTimer>
+ #include "moc_BrowserDock.cpp"
+ 
+ void BrowserDock::closeEvent(QCloseEvent *event)
+@@ -26,3 +27,16 @@ void BrowserDock::showEvent(QShowEvent *event)
+ 	OBSDock::showEvent(event);
+ 	setWindowTitle(title);
+ }
++
++void BrowserDock::hideEvent(QHideEvent *event)
++{
++	OBSDock::hideEvent(event);
++
++	/* A closed dock would keep its page running in the background. Showing the dock loads it again.
++	 * isHidden() stays false when only the main window is hidden. */
++	QTimer::singleShot(0, this, [this]() {
++		if (isHidden() && cefWidget && obs_browser_qcef_version() >= 2) {
++			cefWidget->closeBrowser();
++		}
++	});
++}
+diff --git a/frontend/docks/BrowserDock.hpp b/frontend/docks/BrowserDock.hpp
+index 87234ce..ce8cd9e 100644
+--- a/frontend/docks/BrowserDock.hpp
++++ b/frontend/docks/BrowserDock.hpp
+@@ -33,4 +33,5 @@ public:
+ 
+ 	void closeEvent(QCloseEvent *event) override;
+ 	void showEvent(QShowEvent *event) override;
++	void hideEvent(QHideEvent *event) override;
+ };
 diff --git a/frontend/forms/OBSAbout.ui b/frontend/forms/OBSAbout.ui
 index ee271ba..b7f491b 100644
 --- a/frontend/forms/OBSAbout.ui
@@ -24326,6 +25039,462 @@ index 3af5b8d..00b7476 100644
  		App()->SetBranchData(text);
  	}
  
+diff --git a/frontend/utility/StreamReport.cpp b/frontend/utility/StreamReport.cpp
+new file mode 100644
+index 0000000..fc5168a
+--- /dev/null
++++ b/frontend/utility/StreamReport.cpp
+@@ -0,0 +1,362 @@
++#include "StreamReport.hpp"
++
++#include <OBSApp.hpp>
++#include <dialogs/StreamReportDialog.hpp>
++#include <dialogs/TwitchStatsSetup.hpp>
++#include <widgets/OBSBasic.hpp>
++
++#include <obs-frontend-api.h>
++#include <qt-wrappers.hpp>
++
++#include <QCoreApplication>
++#include <QDeadlineTimer>
++#include <QDir>
++#include <QFileInfo>
++#include <QSaveFile>
++#include <QTimer>
++
++#include <algorithm>
++
++#include "moc_StreamReport.cpp"
++
++namespace {
++constexpr int kSampleSeconds = 5;
++/* Below this share a few lost frames are not worth mentioning */
++constexpr double kOutageShare = 0.01;
++/* Problems with a shorter break between them count as one outage */
++constexpr int kQuietSeconds = 60;
++/* How long closing the program may wait for the numbers from Twitch */
++constexpr int kCloseWaitMs = 5000;
++
++QString formatSeconds(qint64 seconds)
++{
++	return QString("%1:%2:%3")
++		.arg(seconds / 3600)
++		.arg(seconds / 60 % 60, 2, 10, QChar('0'))
++		.arg(seconds % 60, 2, 10, QChar('0'));
++}
++} // namespace
++
++QString StreamReportData::duration() const
++{
++	return formatSeconds(qMax<qint64>(0, start.secsTo(end)));
++}
++
++QString StreamReportData::toText() const
++{
++	const QLocale locale;
++	QStringList lines;
++	auto add = [&lines](const char *name, const QString &value) { lines << QTStr(name) + ": " + value; };
++
++	lines << QTStr("StreamReport.Title") + " – " + locale.toString(start, QLocale::ShortFormat) << QString();
++	add("StreamReport.Duration", duration());
++
++	if (twitchConnected && twitch.error.isEmpty() && !twitchPending) {
++		const QString unknown = "–";
++		add("StreamReport.Viewers",
++		    twitch.samples ? QTStr("StreamReport.ViewersText")
++					     .arg(locale.toString(twitch.averageViewers, 'f', 1))
++					     .arg(twitch.peakViewers)
++				   : unknown);
++		add("StreamReport.Followers", twitch.followersKnown ? QString::number(twitch.newFollowers) : unknown);
++		add("StreamReport.Subs", twitch.chatKnown ? QTStr("StreamReport.SubsText")
++								    .arg(twitch.newSubs)
++								    .arg(twitch.giftedSubs)
++								    .arg(twitch.resubs)
++							  : unknown);
++		add("StreamReport.Bits", twitch.chatKnown ? locale.toString(twitch.bits) : unknown);
++		add("StreamReport.Clips", twitch.clipsKnown ? QString::number(twitch.clips.size()) : unknown);
++	}
++
++	add("StreamReport.Outages", QString::number(outages.size()));
++	add("StreamReport.Dropped",
++	    QString("%1 (%2 %)")
++		    .arg(droppedFrames)
++		    .arg(locale.toString(totalFrames ? 100.0 * droppedFrames / totalFrames : 0.0, 'f', 2)));
++
++	if (!outages.isEmpty()) {
++		lines << QString() << QTStr("StreamReport.Outages");
++		for (const StreamOutage &outage : outages) {
++			lines << "- " + outage.time.toString("HH:mm:ss") + "  " + outage.text;
++		}
++	}
++	if (!twitch.clips.isEmpty()) {
++		lines << QString() << QTStr("StreamReport.Clips");
++		for (const TwitchClip &clip : twitch.clips) {
++			lines << "- " + clip.title + " (" + clip.creator + ")  " + clip.url;
++		}
++	}
++	if (!replays.isEmpty()) {
++		lines << QString() << QTStr("StreamReport.Replays");
++		for (const QString &replay : replays) {
++			lines << "- " + QDir::toNativeSeparators(replay);
++		}
++	}
++	if (!twitch.followerNames.isEmpty()) {
++		lines << QString() << QTStr("StreamReport.Followers") + ": " + twitch.followerNames.join(", ");
++	}
++	return lines.join('\n') + '\n';
++}
++
++StreamReport::StreamReport(QObject *parent) : QObject(parent), timer(new QTimer(this))
++{
++	timer->setInterval(kSampleSeconds * 1000);
++	timer->setTimerType(Qt::VeryCoarseTimer);
++	connect(timer, &QTimer::timeout, this, &StreamReport::sample);
++}
++
++StreamReport::~StreamReport()
++{
++	/* Keeps the report when the program is closed while live */
++	if (running) {
++		stopCollecting();
++		if (twitch) {
++			data.twitchPending = true;
++			twitch->finish(data.end);
++			const QDeadlineTimer deadline(kCloseWaitMs);
++			while (data.twitchPending && !deadline.hasExpired()) {
++				QThread::msleep(20);
++				QCoreApplication::sendPostedEvents(this, QEvent::MetaCall);
++			}
++		}
++		save();
++	}
++
++	const QList<TwitchStats *> threads = findChildren<TwitchStats *>(Qt::FindDirectChildrenOnly);
++	for (TwitchStats *stats : threads) {
++		stats->abort();
++	}
++	for (TwitchStats *stats : threads) {
++		stats->wait();
++	}
++	/* Stores a sign-in that has just been renewed, the old one is no longer valid */
++	QCoreApplication::sendPostedEvents(this, QEvent::MetaCall);
++}
++
++QString StreamReport::folder()
++{
++	BPtr<char> path = GetAppConfigPathPtr("streaming-studio/stream-reports");
++	QDir().mkpath(QT_UTF8(path));
++	return QT_UTF8(path);
++}
++
++void StreamReport::frontendEvent(enum obs_frontend_event event, void *param)
++{
++	if (event == OBS_FRONTEND_EVENT_REPLAY_BUFFER_SAVED) {
++		BPtr<char> path = obs_frontend_get_last_replay();
++		if (path && *path) {
++			static_cast<StreamReport *>(param)->data.replays << QT_UTF8(path);
++		}
++	}
++}
++
++TwitchStats *StreamReport::createTwitch()
++{
++	const TwitchCredentials credentials = TwitchCredentials::load();
++	data.twitchConnected = credentials.valid();
++	if (!data.twitchConnected) {
++		return nullptr;
++	}
++
++	TwitchStats *stats = new TwitchStats(credentials, data.start, this);
++	connect(stats, &TwitchStats::credentialsChanged, this,
++		[this, stats](const TwitchCredentials &changed) {
++			if (stats == twitch) {
++				changed.save();
++			}
++		});
++	connect(stats, &TwitchStats::resultReady, this, [this, stats](const TwitchNumbers &numbers) {
++		if (stats != twitch) {
++			return;
++		}
++		data.twitch = numbers;
++		data.twitchPending = false;
++		save();
++		if (dialog) {
++			dialog->setData(data);
++		}
++	});
++	connect(stats, &QThread::finished, stats, &QObject::deleteLater);
++	stats->start(QThread::LowPriority);
++	return stats;
++}
++
++void StreamReport::begin(obs_output_t *streamOutput)
++{
++	if (running || !streamOutput) {
++		return;
++	}
++
++	running = true;
++	data = {};
++	data.start = QDateTime::currentDateTime();
++	disconnectedSince = {};
++	output = obs_output_get_weak_output(streamOutput);
++
++	for (Watch *watch : {&network, &encoder, &render}) {
++		watch->lost = 0;
++		watch->since = {};
++	}
++	network.lastLost = obs_output_get_frames_dropped(streamOutput);
++	network.lastTotal = obs_output_get_total_frames(streamOutput);
++	encoder.lastLost = video_output_get_skipped_frames(obs_get_video());
++	encoder.lastTotal = video_output_get_total_frames(obs_get_video());
++	render.lastLost = obs_get_lagged_frames();
++	render.lastTotal = obs_get_total_frames();
++
++	signal_handler_t *handler = obs_output_get_signal_handler(streamOutput);
++	signalHandlers.emplace_back(
++		handler, "reconnect",
++		[](void *param, calldata_t *) {
++			StreamReport *report = static_cast<StreamReport *>(param);
++			QMetaObject::invokeMethod(report, [report]() { report->setDisconnected(true); });
++		},
++		this);
++	signalHandlers.emplace_back(
++		handler, "reconnect_success",
++		[](void *param, calldata_t *) {
++			StreamReport *report = static_cast<StreamReport *>(param);
++			QMetaObject::invokeMethod(report, [report]() { report->setDisconnected(false); });
++		},
++		this);
++
++	obs_frontend_add_event_callback(frontendEvent, this);
++	twitch = createTwitch();
++	timer->start();
++}
++
++void StreamReport::check(Watch &watch, int lost, int total)
++{
++	/* The counters start again at zero after a reconnect */
++	const int lostNow = lost >= watch.lastLost ? lost - watch.lastLost : lost;
++	const int totalNow = total >= watch.lastTotal ? total - watch.lastTotal : total;
++	watch.lastLost = lost;
++	watch.lastTotal = total;
++
++	if (&watch == &network) {
++		data.droppedFrames += lostNow;
++		data.totalFrames += totalNow;
++	}
++
++	if (lostNow > 0 && totalNow > 0 && double(lostNow) / totalNow >= kOutageShare) {
++		if (!watch.since.isValid()) {
++			watch.since = QDateTime::currentDateTime().addSecs(-kSampleSeconds);
++		}
++		watch.lost += lostNow;
++		watch.last = QDateTime::currentDateTime();
++	} else if (watch.since.isValid() && watch.last.secsTo(QDateTime::currentDateTime()) >= kQuietSeconds) {
++		close(watch);
++	}
++}
++
++void StreamReport::close(Watch &watch)
++{
++	if (watch.since.isValid()) {
++		const int seconds = static_cast<int>(watch.since.secsTo(watch.last));
++		data.outages << StreamOutage{watch.since, seconds, QTStr(watch.text).arg(watch.lost).arg(seconds)};
++	}
++	watch.since = {};
++	watch.lost = 0;
++}
++
++void StreamReport::sample()
++{
++	OBSOutputAutoRelease streamOutput = obs_weak_output_get_output(output);
++	if (streamOutput && !disconnectedSince.isValid()) {
++		check(network, obs_output_get_frames_dropped(streamOutput), obs_output_get_total_frames(streamOutput));
++	}
++	check(encoder, video_output_get_skipped_frames(obs_get_video()), video_output_get_total_frames(obs_get_video()));
++	check(render, obs_get_lagged_frames(), obs_get_total_frames());
++}
++
++void StreamReport::setDisconnected(bool disconnected)
++{
++	if (!running) {
++		return;
++	}
++	if (disconnected) {
++		if (!disconnectedSince.isValid()) {
++			close(network);
++			disconnectedSince = QDateTime::currentDateTime();
++		}
++	} else if (disconnectedSince.isValid()) {
++		const int seconds = static_cast<int>(disconnectedSince.secsTo(QDateTime::currentDateTime()));
++		data.outages << StreamOutage{disconnectedSince, seconds,
++					     QTStr("StreamReport.Outage.Connection").arg(seconds)};
++		disconnectedSince = {};
++	}
++}
++
++void StreamReport::stopCollecting()
++{
++	timer->stop();
++	sample();
++	setDisconnected(false);
++	close(network);
++	close(encoder);
++	close(render);
++
++	running = false;
++	signalHandlers.clear();
++	obs_frontend_remove_event_callback(frontendEvent, this);
++
++	data.end = QDateTime::currentDateTime();
++	std::sort(data.outages.begin(), data.outages.end(),
++		  [](const StreamOutage &a, const StreamOutage &b) { return a.time < b.time; });
++}
++
++void StreamReport::finish(const QString &error)
++{
++	if (!running) {
++		return;
++	}
++
++	stopCollecting();
++	if (!error.isEmpty()) {
++		data.outages << StreamOutage{data.end, 0, QTStr("StreamReport.Outage.Ended").arg(error.simplified())};
++	}
++
++	if (twitch) {
++		data.twitchPending = true;
++		twitch->finish(data.end);
++	}
++	save();
++
++	delete dialog;
++	dialog = new StreamReportDialog(this, OBSBasic::Get());
++	dialog->setData(data);
++	dialog->show();
++}
++
++void StreamReport::setupTwitch(QWidget *parent)
++{
++	TwitchStatsSetup setup(parent);
++	if (setup.exec() != QDialog::Accepted) {
++		return;
++	}
++	setup.credentials().save();
++
++	/* Followers and clips can still be fetched for the stream that has just ended */
++	if (!running && dialog && data.end.isValid()) {
++		if (twitch) {
++			twitch->abort();
++		}
++		twitch = createTwitch();
++		if (twitch) {
++			data.twitchPending = true;
++			twitch->finish(data.end);
++			dialog->setData(data);
++		}
++	} else if (running && !twitch) {
++		twitch = createTwitch();
++	}
++}
++
++void StreamReport::save() const
++{
++	QSaveFile file(QDir(folder()).filePath("Stream " + data.start.toString("yyyy-MM-dd HH-mm-ss") + ".txt"));
++	if (!file.open(QIODevice::WriteOnly) || file.write("\xEF\xBB\xBF" + data.toText().toUtf8()) < 0 ||
++	    !file.commit()) {
++		blog(LOG_WARNING, "[stream-report] Could not save the report");
++	}
++}
+diff --git a/frontend/utility/StreamReport.hpp b/frontend/utility/StreamReport.hpp
+new file mode 100644
+index 0000000..a47ea9b
+--- /dev/null
++++ b/frontend/utility/StreamReport.hpp
+@@ -0,0 +1,82 @@
++#pragma once
++
++#include "TwitchStats.hpp"
++
++#include <obs-frontend-api.h>
++#include <obs.hpp>
++
++#include <QObject>
++#include <QPointer>
++
++#include <vector>
++
++class QTimer;
++class StreamReportDialog;
++
++struct StreamOutage {
++	QDateTime time;
++	int seconds = 0;
++	QString text;
++};
++
++struct StreamReportData {
++	QDateTime start;
++	QDateTime end;
++	QList<StreamOutage> outages;
++	int droppedFrames = 0;
++	int totalFrames = 0;
++	QStringList replays;
++
++	bool twitchConnected = false;
++	bool twitchPending = false;
++	TwitchNumbers twitch;
++
++	QString duration() const;
++	QString toText() const;
++};
++
++/* Watches a stream and shows a summary once it has ended */
++class StreamReport : public QObject {
++	Q_OBJECT
++
++	struct Watch {
++		const char *text;
++		int lastLost = 0;
++		int lastTotal = 0;
++		int lost = 0;
++		QDateTime since;
++		QDateTime last;
++	};
++
++	bool running = false;
++	StreamReportData data;
++	OBSWeakOutputAutoRelease output;
++	std::vector<OBSSignal> signalHandlers;
++	QDateTime disconnectedSince;
++	Watch network{"StreamReport.Outage.Network"};
++	Watch encoder{"StreamReport.Outage.Encoder"};
++	Watch render{"StreamReport.Outage.Render"};
++	QTimer *timer;
++	QPointer<TwitchStats> twitch;
++	QPointer<StreamReportDialog> dialog;
++
++	void sample();
++	void stopCollecting();
++	void check(Watch &watch, int lost, int total);
++	void close(Watch &watch);
++	void setDisconnected(bool disconnected);
++	TwitchStats *createTwitch();
++	void save() const;
++
++	static void frontendEvent(enum obs_frontend_event event, void *param);
++
++public:
++	explicit StreamReport(QObject *parent);
++	~StreamReport() override;
++
++	void begin(obs_output_t *output);
++	void finish(const QString &error);
++	void setupTwitch(QWidget *parent);
++
++	static QString folder();
++};
 diff --git a/frontend/utility/StudioUpdater.cpp b/frontend/utility/StudioUpdater.cpp
 new file mode 100644
 index 0000000..94f1a17
@@ -24755,6 +25924,558 @@ index 0000000..4b234ac
 +	static bool available();
 +	void check(bool manual);
 +};
+diff --git a/frontend/utility/TwitchStats.cpp b/frontend/utility/TwitchStats.cpp
+new file mode 100644
+index 0000000..25326ec
+--- /dev/null
++++ b/frontend/utility/TwitchStats.cpp
+@@ -0,0 +1,445 @@
++#include "TwitchStats.hpp"
++#include "RemoteTextThread.hpp"
++
++#include <OBSApp.hpp>
++
++#include <json11.hpp>
++#include <qt-wrappers.hpp>
++#include <util/curl/curl-helper.h>
++
++#include <QElapsedTimer>
++#include <QHash>
++#include <QUrl>
++
++#include <memory>
++
++#include "moc_TwitchStats.cpp"
++
++using json11::Json;
++
++namespace {
++constexpr int kViewerInterval = 60 * 1000;
++constexpr int kHttpTimeout = 10;
++constexpr int kMaxFollowerPages = 20;
++constexpr const char *kSection = "TwitchStats";
++
++std::string isoTime(const QDateTime &time)
++{
++	return QUrl::toPercentEncoding(time.toUTC().toString(Qt::ISODate)).toStdString();
++}
++
++std::string encoded(const std::string &value)
++{
++	return QUrl::toPercentEncoding(QString::fromStdString(value)).toStdString();
++}
++} // namespace
++
++TwitchCredentials TwitchCredentials::load()
++{
++	config_t *config = App()->GetUserConfig();
++	auto get = [config](const char *name) {
++		const char *value = config_get_string(config, kSection, name);
++		return std::string(value ? value : "");
++	};
++	return {get("ClientId"), get("AccessToken"), get("RefreshToken")};
++}
++
++void TwitchCredentials::save() const
++{
++	config_t *config = App()->GetUserConfig();
++	config_set_string(config, kSection, "ClientId", clientId.c_str());
++	config_set_string(config, kSection, "AccessToken", accessToken.c_str());
++	config_set_string(config, kSection, "RefreshToken", refreshToken.c_str());
++	config_save_safe(config, "tmp", nullptr);
++}
++
++/* Reads the chat to count subs and bits, Twitch announces both there */
++class TwitchChat {
++	TwitchStats &stats;
++	std::unique_ptr<CURL, decltype(&curl_easy_cleanup)> curl{nullptr, curl_easy_cleanup};
++	QByteArray buffer;
++	QElapsedTimer sinceAttempt;
++	QElapsedTimer sinceData;
++	int retryDelay = 0;
++
++	bool send(const std::string &line)
++	{
++		const std::string data = line + "\r\n";
++		size_t offset = 0;
++		for (int i = 0; i < 50 && offset < data.size(); i++) {
++			size_t sent = 0;
++			const CURLcode code =
++				curl_easy_send(curl.get(), data.data() + offset, data.size() - offset, &sent);
++			if (code == CURLE_AGAIN) {
++				QThread::msleep(20);
++				continue;
++			}
++			if (code != CURLE_OK) {
++				return false;
++			}
++			offset += sent;
++		}
++		return offset == data.size();
++	}
++
++	bool connect()
++	{
++		curl.reset(curl_easy_init());
++		if (!curl) {
++			return false;
++		}
++		buffer.clear();
++		curl_easy_setopt(curl.get(), CURLOPT_URL, "https://irc.chat.twitch.tv:6697");
++		curl_easy_setopt(curl.get(), CURLOPT_CONNECT_ONLY, 1L);
++		curl_easy_setopt(curl.get(), CURLOPT_SSL_ENABLE_ALPN, 0L);
++		curl_easy_setopt(curl.get(), CURLOPT_CONNECTTIMEOUT, (long)kHttpTimeout);
++		curl_easy_setopt(curl.get(), CURLOPT_NOSIGNAL, 1L);
++		curl_obs_set_revoke_setting(curl.get());
++
++		const std::string login = stats.numbers.login.toStdString();
++		if (curl_easy_perform(curl.get()) != CURLE_OK ||
++		    !send("CAP REQ :twitch.tv/tags twitch.tv/commands") ||
++		    !send("PASS oauth:" + stats.credentials.accessToken) || !send("NICK " + login) ||
++		    !send("JOIN #" + login)) {
++			curl.reset();
++			return false;
++		}
++		sinceData.start();
++		return true;
++	}
++
++	void lost()
++	{
++		curl.reset();
++		stats.numbers.chatGaps = stats.numbers.chatGaps || stats.numbers.chatKnown;
++		retryDelay = qBound(5000, retryDelay * 2, 60000);
++		sinceAttempt.start();
++	}
++
++public:
++	explicit TwitchChat(TwitchStats &stats_) : stats(stats_) {}
++
++	void pump()
++	{
++		if (!curl) {
++			if (sinceAttempt.isValid() && sinceAttempt.elapsed() < retryDelay) {
++				return;
++			}
++			if (!connect()) {
++				lost();
++			}
++			return;
++		}
++
++		char data[4096];
++		for (;;) {
++			size_t received = 0;
++			const CURLcode code = curl_easy_recv(curl.get(), data, sizeof(data), &received);
++			if (code == CURLE_AGAIN) {
++				break;
++			}
++			if (code != CURLE_OK || received == 0) {
++				lost();
++				return;
++			}
++			sinceData.start();
++			buffer.append(data, received);
++
++			qsizetype end;
++			while ((end = buffer.indexOf("\r\n")) >= 0) {
++				const QString line = QString::fromUtf8(buffer.first(end));
++				buffer.remove(0, end + 2);
++
++				if (line.startsWith("PING")) {
++					send("PONG" + line.mid(4).toStdString());
++				} else if (line.contains(" 366 ")) {
++					stats.numbers.chatKnown = true;
++					retryDelay = 0;
++				} else if (line.startsWith(":tmi.twitch.tv RECONNECT")) {
++					lost();
++					return;
++				} else if (line.startsWith(":tmi.twitch.tv NOTICE * ")) {
++					/* Token rejected */
++					lost();
++					stats.refreshToken();
++					return;
++				} else {
++					stats.handleChatLine(line);
++				}
++			}
++			if (buffer.size() > 1024 * 1024) {
++				lost();
++				return;
++			}
++		}
++
++		/* Twitch pings about every five minutes, longer silence means a dead connection */
++		if (sinceData.elapsed() > 7 * 60 * 1000) {
++			lost();
++		}
++	}
++};
++
++TwitchStats::TwitchStats(const TwitchCredentials &credentials_, const QDateTime &start_, QObject *parent)
++	: QThread(parent),
++	  credentials(credentials_),
++	  since(start_)
++{
++	setObjectName("TwitchStats");
++}
++
++void TwitchStats::finish(const QDateTime &end_)
++{
++	QMutexLocker lock(&mutex);
++	end = end_;
++	finishing = true;
++	wake.wakeAll();
++}
++
++void TwitchStats::abort()
++{
++	QMutexLocker lock(&mutex);
++	aborted = true;
++	finishing = true;
++	wake.wakeAll();
++}
++
++void TwitchStats::sleepFor(int ms)
++{
++	QMutexLocker lock(&mutex);
++	if (!aborted) {
++		wake.wait(&mutex, ms);
++	}
++}
++
++bool TwitchStats::refreshToken()
++{
++	const std::string body = "client_id=" + encoded(credentials.clientId) +
++				 "&grant_type=refresh_token&refresh_token=" + encoded(credentials.refreshToken);
++	std::string text;
++	std::string error;
++	long status = 0;
++	GetRemoteFile("https://id.twitch.tv/oauth2/token", text, error, &status, "application/x-www-form-urlencoded",
++		      "POST", body.c_str(), {}, nullptr, kHttpTimeout, false);
++
++	const Json json = Json::parse(text, error);
++	const std::string access = json["access_token"].string_value();
++	if (status != 200 || access.empty()) {
++		blog(LOG_WARNING, "[twitch-stats] Could not renew the sign-in (%ld)", status);
++		numbers.error = status == 400 || status == 401 ? QTStr("StreamReport.Expired")
++							       : QTStr("StreamReport.Unreachable");
++		return false;
++	}
++
++	credentials.accessToken = access;
++	/* Each refresh token works only once */
++	if (!json["refresh_token"].string_value().empty()) {
++		credentials.refreshToken = json["refresh_token"].string_value();
++	}
++	numbers.error.clear();
++	emit credentialsChanged(credentials);
++	return true;
++}
++
++bool TwitchStats::request(const std::string &path, Json &json)
++{
++	for (int attempt = 0; attempt < 2 && !aborted; attempt++) {
++		std::string text;
++		std::string error;
++		long status = 0;
++		const std::string url = "https://api.twitch.tv/helix/" + path;
++		GetRemoteFile(url.c_str(), text, error, &status, nullptr, "", nullptr,
++			      {"Client-Id: " + credentials.clientId, "Authorization: Bearer " + credentials.accessToken},
++			      nullptr, kHttpTimeout, false);
++
++		if (status == 200) {
++			json = Json::parse(text, error);
++			return json.is_object();
++		}
++		if (status == 401 && attempt == 0) {
++			if (!refreshToken()) {
++				return false;
++			}
++			continue;
++		}
++
++		blog(LOG_WARNING, "[twitch-stats] Request failed (%ld)", status);
++		return false;
++	}
++	return false;
++}
++
++bool TwitchStats::findUser()
++{
++	Json json;
++	if (!request("users", json) || json["data"].array_items().empty()) {
++		return false;
++	}
++	const Json &user = json["data"][0];
++	userId = QString::fromStdString(user["id"].string_value());
++	numbers.login = QString::fromStdString(user["login"].string_value());
++	return !userId.isEmpty();
++}
++
++void TwitchStats::pollViewers()
++{
++	Json json;
++	if (!request("streams?user_id=" + userId.toStdString(), json) || json["data"].array_items().empty()) {
++		return;
++	}
++	const int viewers = json["data"][0]["viewer_count"].int_value();
++	viewerSum += viewers;
++	numbers.samples++;
++	numbers.averageViewers = double(viewerSum) / numbers.samples;
++	numbers.peakViewers = qMax(numbers.peakViewers, viewers);
++}
++
++void TwitchStats::fetchFollowers()
++{
++	std::string cursor;
++	int count = 0;
++	QStringList names;
++
++	for (int page = 0; page < kMaxFollowerPages; page++) {
++		Json json;
++		if (!request("channels/followers?first=100&broadcaster_id=" + userId.toStdString() +
++				     (cursor.empty() ? "" : "&after=" + encoded(cursor)),
++			     json)) {
++			return;
++		}
++
++		/* Newest first */
++		bool reachedStart = json["data"].array_items().empty();
++		for (const Json &follower : json["data"].array_items()) {
++			const QDateTime time = QDateTime::fromString(
++				QString::fromStdString(follower["followed_at"].string_value()), Qt::ISODate);
++			if (time < since) {
++				reachedStart = true;
++				break;
++			}
++			if (time <= end) {
++				count++;
++				names << QString::fromStdString(follower["user_name"].string_value());
++			}
++		}
++
++		cursor = json["pagination"]["cursor"].string_value();
++		if (reachedStart || cursor.empty()) {
++			break;
++		}
++	}
++
++	numbers.followersKnown = true;
++	numbers.newFollowers = count;
++	numbers.followerNames = names;
++}
++
++void TwitchStats::fetchClips()
++{
++	Json json;
++	/* Clips are often finished only after the stream */
++	if (!request("clips?first=100&broadcaster_id=" + userId.toStdString() + "&started_at=" + isoTime(since) +
++			     "&ended_at=" + isoTime(end.addSecs(120)),
++		     json)) {
++		return;
++	}
++
++	numbers.clipsKnown = true;
++	numbers.clips.clear();
++	for (const Json &clip : json["data"].array_items()) {
++		numbers.clips.push_back({QString::fromStdString(clip["title"].string_value()),
++					 QString::fromStdString(clip["url"].string_value()),
++					 QString::fromStdString(clip["creator_name"].string_value())});
++	}
++}
++
++void TwitchStats::handleChatLine(const QString &line)
++{
++	if (!line.startsWith('@')) {
++		return;
++	}
++	const qsizetype tagEnd = line.indexOf(' ');
++	const bool notice = line.contains(" USERNOTICE #");
++	const bool message = !notice && line.contains(" PRIVMSG #");
++	if (tagEnd < 0 || (!notice && !message)) {
++		return;
++	}
++
++	QHash<QString, QString> tags;
++	for (const QString &tag : line.mid(1, tagEnd - 1).split(';')) {
++		const qsizetype equals = tag.indexOf('=');
++		tags.insert(tag.left(equals), equals < 0 ? QString() : tag.mid(equals + 1));
++	}
++
++	/* In a shared chat, events of the other channels arrive here too */
++	const QString sourceRoom = tags.value("source-room-id");
++	if (!sourceRoom.isEmpty() && sourceRoom != tags.value("room-id")) {
++		return;
++	}
++
++	if (message) {
++		numbers.bits += tags.value("bits").toLongLong();
++		return;
++	}
++
++	const QString id = tags.value("msg-id");
++	if (id == "sub") {
++		numbers.newSubs++;
++	} else if (id == "subgift") {
++		numbers.newSubs++;
++		numbers.giftedSubs++;
++	} else if (id == "resub") {
++		numbers.resubs++;
++	}
++}
++
++void TwitchStats::run()
++{
++	TwitchChat chat(*this);
++	QElapsedTimer sincePoll;
++
++	while (!finishing) {
++		if (!sincePoll.isValid() || sincePoll.elapsed() >= kViewerInterval) {
++			sincePoll.start();
++			if (!userId.isEmpty() || findUser()) {
++				pollViewers();
++			}
++		}
++		if (!numbers.login.isEmpty() && !finishing) {
++			chat.pump();
++		}
++		if (!finishing) {
++			sleepFor(1000);
++		}
++	}
++	if (aborted) {
++		return;
++	}
++
++	if (!userId.isEmpty()) {
++		if (!numbers.login.isEmpty() && numbers.chatKnown) {
++			chat.pump();
++		}
++	} else if (!findUser()) {
++		if (numbers.error.isEmpty()) {
++			numbers.error = QTStr("StreamReport.Unreachable");
++		}
++		emit resultReady(numbers);
++		return;
++	}
++
++	numbers.error.clear();
++	fetchFollowers();
++	fetchClips();
++	if (aborted) {
++		return;
++	}
++	emit resultReady(numbers);
++
++	/* The last clips need a moment until Twitch lists them */
++	sleepFor(60000);
++	if (!aborted) {
++		fetchClips();
++		emit resultReady(numbers);
++	}
++}
+diff --git a/frontend/utility/TwitchStats.hpp b/frontend/utility/TwitchStats.hpp
+new file mode 100644
+index 0000000..fb5d9ef
+--- /dev/null
++++ b/frontend/utility/TwitchStats.hpp
+@@ -0,0 +1,95 @@
++#pragma once
++
++#include <QDateTime>
++#include <QList>
++#include <QMutex>
++#include <QString>
++#include <QStringList>
++#include <QThread>
++#include <QWaitCondition>
++
++#include <atomic>
++#include <string>
++
++namespace json11 {
++class Json;
++}
++
++struct TwitchCredentials {
++	std::string clientId;
++	std::string accessToken;
++	std::string refreshToken;
++
++	bool valid() const { return !clientId.empty() && !refreshToken.empty(); }
++
++	static TwitchCredentials load();
++	void save() const;
++};
++
++struct TwitchClip {
++	QString title;
++	QString url;
++	QString creator;
++};
++
++struct TwitchNumbers {
++	QString error;
++	QString login;
++	int samples = 0;
++	double averageViewers = 0.0;
++	int peakViewers = 0;
++	bool followersKnown = false;
++	int newFollowers = 0;
++	QStringList followerNames;
++	bool chatKnown = false;
++	bool chatGaps = false;
++	int newSubs = 0;
++	int giftedSubs = 0;
++	int resubs = 0;
++	qint64 bits = 0;
++	bool clipsKnown = false;
++	QList<TwitchClip> clips;
++};
++
++/* Collects viewers, subs and bits while live, then followers and clips once the stream has ended */
++class TwitchStats : public QThread {
++	Q_OBJECT
++
++	TwitchCredentials credentials;
++	TwitchNumbers numbers;
++	QString userId;
++	QDateTime since;
++	QDateTime end;
++	qint64 viewerSum = 0;
++
++	QMutex mutex;
++	QWaitCondition wake;
++	std::atomic<bool> finishing = false;
++	std::atomic<bool> aborted = false;
++
++	bool refreshToken();
++	bool request(const std::string &path, json11::Json &json);
++	bool findUser();
++	void pollViewers();
++	void fetchFollowers();
++	void fetchClips();
++	void handleChatLine(const QString &line);
++	void sleepFor(int ms);
++
++	friend class TwitchChat;
++
++protected:
++	void run() override;
++
++public:
++	TwitchStats(const TwitchCredentials &credentials, const QDateTime &start, QObject *parent);
++
++	/* Ends collecting and fetches the rest, resultReady follows */
++	void finish(const QDateTime &end);
++	/* Ends without a result */
++	void abort();
++
++signals:
++	void credentialsChanged(const TwitchCredentials &credentials);
++	void resultReady(const TwitchNumbers &numbers);
++};
 diff --git a/frontend/utility/WhatsNewInfoThread.cpp b/frontend/utility/WhatsNewInfoThread.cpp
 index b3f055e..9f94595 100644
 --- a/frontend/utility/WhatsNewInfoThread.cpp
@@ -24791,19 +26512,20 @@ index 1cb1ef0..5bff46c 100644
  	}
  
 diff --git a/frontend/widgets/OBSBasic.cpp b/frontend/widgets/OBSBasic.cpp
-index 049a8b8..27b43a3 100644
+index 049a8b8..b6610cb 100644
 --- a/frontend/widgets/OBSBasic.cpp
 +++ b/frontend/widgets/OBSBasic.cpp
-@@ -18,6 +18,8 @@
+@@ -18,6 +18,9 @@
  ******************************************************************************/
  
  #include "OBSBasic.hpp"
 +
++#include <utility/StreamReport.hpp>
 +#include <utility/StudioUpdater.hpp>
  #include "ui-config.h"
  
  #include "ColorSelect.hpp"
-@@ -337,7 +339,7 @@ OBSBasic::OBSBasic(QWidget *parent) : OBSMainWindow(parent), undo_s(ui), ui(new
+@@ -337,7 +340,7 @@ OBSBasic::OBSBasic(QWidget *parent) : OBSMainWindow(parent), undo_s(ui), ui(new
  	installEventFilter(shortcutFilter);
  
  	stringstream name;
@@ -24812,7 +26534,7 @@ index 049a8b8..27b43a3 100644
  	blog(LOG_INFO, "%s", name.str().c_str());
  	blog(LOG_INFO, "---------------------------------");
  
-@@ -1102,6 +1104,10 @@ void OBSBasic::OBSInit()
+@@ -1102,6 +1105,10 @@ void OBSBasic::OBSInit()
  					      this);
  		ui->menuDocks->insertAction(ui->scenesDock->toggleViewAction(), action);
  		connect(action, &QAction::triggered, this, &OBSBasic::ManageExtraBrowserDocks);
@@ -24823,7 +26545,7 @@ index 049a8b8..27b43a3 100644
  		ui->menuDocks->insertSeparator(ui->scenesDock->toggleViewAction());
  
  		LoadExtraBrowserDocks();
-@@ -1115,6 +1121,8 @@ void OBSBasic::OBSInit()
+@@ -1115,6 +1122,8 @@ void OBSBasic::OBSInit()
  	}
  #endif
  
@@ -24832,7 +26554,7 @@ index 049a8b8..27b43a3 100644
  	const char *dockStateStr = config_get_string(App()->GetUserConfig(), "BasicWindow", "DockState");
  
  	if (!dockStateStr) {
-@@ -1145,6 +1153,7 @@ void OBSBasic::OBSInit()
+@@ -1145,6 +1154,7 @@ void OBSBasic::OBSInit()
  	bool sideDocks = config_get_bool(App()->GetUserConfig(), "BasicWindow", "SideDocks");
  	ui->sideDocks->setChecked(sideDocks);
  	setDockCornersVertical(sideDocks);
@@ -24840,10 +26562,12 @@ index 049a8b8..27b43a3 100644
  
  	SystemTray(true);
  
-@@ -1176,6 +1185,11 @@ void OBSBasic::OBSInit()
+@@ -1176,6 +1186,13 @@ void OBSBasic::OBSInit()
  #endif
  	TimedCheckForUpdates();
  
++	QTimer::singleShot(3000, this, [this]() { OfferHardwareEncoder(); });
++
 +	studioUpdater = new StudioUpdater(this);
 +	if (config_get_bool(App()->GetAppConfig(), "General", "EnableAutoUpdates")) {
 +		QTimer::singleShot(5000, studioUpdater, [this]() { studioUpdater->check(false); });
@@ -24852,7 +26576,7 @@ index 049a8b8..27b43a3 100644
  	emit userSettingChanged("BasicWindow", "VerticalVolumeControl");
  
  	if (config_get_bool(activeConfiguration, "General", "OpenStatsOnStartup")) {
-@@ -1220,14 +1234,24 @@ void OBSBasic::OBSInit()
+@@ -1220,14 +1237,24 @@ void OBSBasic::OBSInit()
  #endif
  
  #if defined(_WIN32) || defined(__APPLE__)
@@ -24878,7 +26602,16 @@ index 049a8b8..27b43a3 100644
  #ifndef WHATSNEW_ENABLED
  	delete ui->actionShowWhatsNew;
  	ui->actionShowWhatsNew = nullptr;
-@@ -1982,12 +2006,7 @@ void OBSBasic::UpdateTitleBar()
+@@ -1861,6 +1888,8 @@ void OBSBasic::closeWindow()
+ 	if (logUploadThread) {
+ 		logUploadThread->wait();
+ 	}
++	delete streamReport;
++	streamReport = nullptr;
+ 	if (devicePropertiesThread && devicePropertiesThread->isRunning()) {
+ 		devicePropertiesThread->wait();
+ 		devicePropertiesThread.reset();
+@@ -1982,12 +2011,7 @@ void OBSBasic::UpdateTitleBar()
  	const char *profile = config_get_string(App()->GetUserConfig(), "Basic", "Profile");
  	const char *sceneCollection = config_get_string(App()->GetUserConfig(), "Basic", "SceneCollection");
  
@@ -24893,18 +26626,19 @@ index 049a8b8..27b43a3 100644
  		name << " (" << Str("TitleBar.SafeMode") << ")";
  	}
 diff --git a/frontend/widgets/OBSBasic.hpp b/frontend/widgets/OBSBasic.hpp
-index 571de9f..806d4c4 100644
+index 571de9f..0c4b236 100644
 --- a/frontend/widgets/OBSBasic.hpp
 +++ b/frontend/widgets/OBSBasic.hpp
-@@ -185,6 +185,7 @@ static inline void ClearProcessPriority()
+@@ -185,6 +185,8 @@ static inline void ClearProcessPriority()
  	} while (false)
  #endif
  
++class StreamReport;
 +class StudioUpdater;
  class OBSBasic : public OBSMainWindow {
  	Q_OBJECT
  	Q_PROPERTY(QIcon imageIcon READ GetImageIcon WRITE SetImageIcon DESIGNABLE true)
-@@ -366,11 +367,16 @@ private:
+@@ -366,11 +368,16 @@ private:
  	void LoadExtraBrowserDocks();
  	void SaveExtraBrowserDocks();
  	void ManageExtraBrowserDocks();
@@ -24921,19 +26655,86 @@ index 571de9f..806d4c4 100644
  
  	/* -------------------------------------
  	 * MARK: - OBSBasic_Clipboard
-@@ -1618,6 +1624,12 @@ private:
+@@ -1618,6 +1625,16 @@ private:
  	QScopedPointer<QThread> introCheckThread;
  
  	void TimedCheckForUpdates();
 +
 +	StudioUpdater *studioUpdater = nullptr;
 +
++	StreamReport *streamReport = nullptr;
++
 +	void InitStudioLook();
++	void UpdateStudioSaver();
++	void OfferHardwareEncoder();
 +	void ArrangeStudioDocks();
 +	void ApplyStudioLayoutOnce();
  	void CheckForUpdates(bool manualUpdate);
  
  	void MacBranchesFetched(const QString &branch, bool manualUpdate);
+diff --git a/frontend/widgets/OBSBasicStatusBar.cpp b/frontend/widgets/OBSBasicStatusBar.cpp
+index 010e05e..6d76e8a 100644
+--- a/frontend/widgets/OBSBasicStatusBar.cpp
++++ b/frontend/widgets/OBSBasicStatusBar.cpp
+@@ -114,6 +114,8 @@ void OBSBasicStatusBar::Deactivate()
+ 		totalRecordSeconds = 0;
+ 	}
+ 
++	emit timesChanged(statusWidget->ui->streamTime->text(), statusWidget->ui->recordTime->text());
++
+ 	if (main->outputHandler && !main->outputHandler->Active()) {
+ 		delete refreshTimer;
+ 
+@@ -221,6 +223,8 @@ void OBSBasicStatusBar::UpdateCPUUsage()
+ 	statusWidget->ui->cpuUsage->setMinimumWidth(statusWidget->ui->cpuUsage->width());
+ 
+ 	UpdateCurrentFPS();
++
++	emit usageChanged(text, statusWidget->ui->fpsCurrent->text(), statusWidget->ui->droppedFrames->text());
+ }
+ 
+ void OBSBasicStatusBar::UpdateCurrentFPS()
+@@ -408,6 +412,7 @@ void OBSBasicStatusBar::Reconnect(int seconds)
+ 	}
+ 
+ 	reconnectTimeout = seconds;
++	emit connectionChanged(false);
+ 
+ 	if (streamOutput) {
+ 		OBSOutput output = OBSGetStrongRef(streamOutput);
+@@ -440,6 +445,7 @@ void OBSBasicStatusBar::ReconnectSuccess()
+ 	QString msg = QTStr("Basic.StatusBar.ReconnectSuccessful");
+ 	showMessage(msg, 4000);
+ 	main->SysTrayNotify(msg, QSystemTrayIcon::Information);
++	emit connectionChanged(true);
+ 	ReconnectClear();
+ 
+ 	if (streamOutput) {
+@@ -469,6 +475,8 @@ void OBSBasicStatusBar::UpdateStatusBar()
+ 		UpdateRecordTime();
+ 	}
+ 
++	emit timesChanged(statusWidget->ui->streamTime->text(), statusWidget->ui->recordTime->text());
++
+ 	UpdateDroppedFrames();
+ 
+ 	int skipped = video_output_get_skipped_frames(obs_get_video());
+diff --git a/frontend/widgets/OBSBasicStatusBar.hpp b/frontend/widgets/OBSBasicStatusBar.hpp
+index 6ccc90f..86ca174 100644
+--- a/frontend/widgets/OBSBasicStatusBar.hpp
++++ b/frontend/widgets/OBSBasicStatusBar.hpp
+@@ -78,6 +78,11 @@ private:
+ 	static void OBSOutputReconnect(void *data, calldata_t *params);
+ 	static void OBSOutputReconnectSuccess(void *data, calldata_t *params);
+ 
++signals:
++	void usageChanged(const QString &cpu, const QString &fps, const QString &frames);
++	void timesChanged(const QString &stream, const QString &record);
++	void connectionChanged(bool connected);
++
+ public slots:
+ 	void UpdateCPUUsage();
+ 
 diff --git a/frontend/widgets/OBSBasic_Browser.cpp b/frontend/widgets/OBSBasic_Browser.cpp
 index 61dee0c..32ab6a0 100644
 --- a/frontend/widgets/OBSBasic_Browser.cpp
@@ -25176,15 +26977,57 @@ index 8885dd7..453e94a 100644
  
  namespace DataKeys {
  static constexpr std::string_view AbsoluteCoordinates = "AbsoluteCoordinates";
+diff --git a/frontend/widgets/OBSBasic_Streaming.cpp b/frontend/widgets/OBSBasic_Streaming.cpp
+index bd6deb5..07fae10 100644
+--- a/frontend/widgets/OBSBasic_Streaming.cpp
++++ b/frontend/widgets/OBSBasic_Streaming.cpp
+@@ -19,6 +19,10 @@
+ 
+ #include "OBSBasic.hpp"
+ 
++#include <QTimer>
++
++#include <utility/StreamReport.hpp>
++
+ #include <components/UIValidation.hpp>
+ #ifdef YOUTUBE_ENABLED
+ #include <docks/YouTubeAppDock.hpp>
+@@ -244,6 +248,7 @@ void OBSBasic::StreamingStart()
+ 	emit StreamingStarted();
+ 	OBSOutputAutoRelease output = obs_frontend_get_streaming_output();
+ 	ui->statusbar->StreamStarted(output);
++	streamReport->begin(output);
+ 
+ 	if (sysTrayStream) {
+ 		sysTrayStream->setText(QTStr("Basic.Main.StopStreaming"));
+@@ -354,6 +359,14 @@ void OBSBasic::StreamingStop(int code, QString last_error)
+ 		sysTrayStream->setEnabled(true);
+ 	}
+ 
++	const bool failed = code != OBS_OUTPUT_SUCCESS && !should_reconnect;
++	const QString reportError = failed ? encode_error ? QTStr("Output.StreamEncodeError.Title") : QT_UTF8(errorMessage) : QString();
++	QTimer::singleShot(0, this, [this, reportError]() {
++		if (streamReport) {
++			streamReport->finish(reportError);
++		}
++	});
++
+ 	streamingStopping = false;
+ 	OnEvent(OBS_FRONTEND_EVENT_STREAMING_STOPPED);
+ 
 diff --git a/frontend/widgets/OBSBasic_StudioLook.cpp b/frontend/widgets/OBSBasic_StudioLook.cpp
 new file mode 100644
-index 0000000..c0eedd3
+index 0000000..b73ac12
 --- /dev/null
 +++ b/frontend/widgets/OBSBasic_StudioLook.cpp
-@@ -0,0 +1,207 @@
+@@ -0,0 +1,322 @@
 +#include "OBSBasic.hpp"
 +
 +#include "StudioHeader.hpp"
++
++#include <components/VolumeMeter.hpp>
++#include <utility/BasicOutputHandler.hpp>
++#include <utility/StreamReport.hpp>
 +
 +#ifdef BROWSER_AVAILABLE
 +#include <docks/BrowserDock.hpp>
@@ -25192,6 +27035,8 @@ index 0000000..c0eedd3
 +
 +#include <qt-wrappers.hpp>
 +
++#include <QDesktopServices>
++#include <QMessageBox>
 +#include <QTimer>
 +#include <QToolBar>
 +#include <QToolButton>
@@ -25202,6 +27047,10 @@ index 0000000..c0eedd3
 +namespace {
 +/* Raise this to apply a changed default layout once for everyone */
 +constexpr int kLayoutVersion = 2;
++
++/* Frames per second of the preview, the stream always keeps its full rate */
++constexpr double kPreviewFps = 30.0;
++constexpr double kPreviewFpsBackground = 10.0;
 +
 +QToolButton *addRailButton(QToolBar *rail, const QString &icon, const QString &text)
 +{
@@ -25236,6 +27085,31 @@ index 0000000..c0eedd3
 +	connect(this, &OBSBasic::RecordingStarted, header, &StudioHeader::recordStarted);
 +	connect(this, &OBSBasic::RecordingStopping, header, &StudioHeader::recordStopping);
 +	connect(this, &OBSBasic::RecordingStopped, header, &StudioHeader::recordStopped);
++
++	connect(ui->statusbar, &OBSBasicStatusBar::usageChanged, header, &StudioHeader::setUsage);
++	connect(ui->statusbar, &OBSBasicStatusBar::timesChanged, header, &StudioHeader::setTimes);
++	connect(ui->statusbar, &OBSBasicStatusBar::connectionChanged, header, &StudioHeader::setConnected);
++	ui->statusbar->UpdateCPUUsage();
++
++	streamReport = new StreamReport(this);
++	ui->menuTools->addAction(QTStr("StreamReport.Folder"), this,
++				 []() { QDesktopServices::openUrl(QUrl::fromLocalFile(StreamReport::folder())); });
++	ui->menuTools->addAction(QTStr("StreamReport.Connect"), this, [this]() { streamReport->setupTwitch(this); });
++
++	/* Saves CPU: preview and meters run slower, most of all while another program is in front */
++	QAction *saver = ui->viewMenu->addAction(QTStr("StudioHeader.Saver"));
++	saver->setCheckable(true);
++	config_set_default_bool(App()->GetUserConfig(), "BasicWindow", "StudioSaver", true);
++	saver->setChecked(config_get_bool(App()->GetUserConfig(), "BasicWindow", "StudioSaver"));
++	connect(saver, &QAction::toggled, this, [this](bool enabled) {
++		config_set_bool(App()->GetUserConfig(), "BasicWindow", "StudioSaver", enabled);
++		UpdateStudioSaver();
++	});
++	connect(App(), &QGuiApplication::applicationStateChanged, this, [this]() { UpdateStudioSaver(); });
++	connect(ui->preview, &OBSQTDisplay::DisplayCreated, this, [this]() { UpdateStudioSaver(); });
++	connect(this, &OBSBasic::PreviewProgramModeChanged, this,
++		[this]() { QTimer::singleShot(500, this, [this]() { UpdateStudioSaver(); }); });
++	UpdateStudioSaver();
 +
 +	/* The preview gets a frame that lights up while live */
 +	ui->canvasEditor->setAttribute(Qt::WA_StyledBackground);
@@ -25310,8 +27184,27 @@ index 0000000..c0eedd3
 +		return;
 +	}
 +	for (QDockWidget *dock : docks) {
++		/* Docks behind another tab have no valid width */
++		const bool shown = dock->isVisible() && !dock->isFloating() && !dock->visibleRegion().isEmpty();
++		if (anyVisible) {
++			dock->setProperty("studioWidth", shown ? dock->width() : 0);
++		}
 +		dock->setVisible(!anyVisible);
 +	}
++	if (anyVisible) {
++		return;
++	}
++
++	/* The docks come back as wide as they were */
++	QTimer::singleShot(0, this, [this]() {
++		for (const auto &dock : extraBrowserDocks) {
++			const int width = dock->property("studioWidth").toInt();
++			if (width > 0 && dock->isVisible() && !dock->isFloating()) {
++				resizeDocks({dock.get()}, {width}, Qt::Horizontal);
++				return;
++			}
++		}
++	});
 +}
 +#endif
 +
@@ -25389,6 +27282,67 @@ index 0000000..c0eedd3
 +	ArrangeStudioDocks();
 +	QTimer::singleShot(0, this, [this]() { ArrangeStudioDocks(); });
 +}
++
++void OBSBasic::UpdateStudioSaver()
++{
++	const bool saver = config_get_bool(App()->GetUserConfig(), "BasicWindow", "StudioSaver");
++	const bool front = App()->applicationState() == Qt::ApplicationActive;
++
++	uint32_t interval = 1;
++	obs_video_info ovi;
++	if (saver && obs_get_video_info(&ovi) && ovi.fps_den) {
++		const double rate = double(ovi.fps_num) / ovi.fps_den;
++		interval = std::max(1, qRound(rate / (front ? kPreviewFps : kPreviewFpsBackground)));
++	}
++
++	obs_display_set_frame_interval(ui->preview->GetDisplay(), interval);
++	if (program) {
++		obs_display_set_frame_interval(program->GetDisplay(), interval);
++	}
++	VolumeMeter::setUpdateInterval(!saver ? 16 : front ? 33 : 100);
++}
++
++extern bool EncoderAvailable(const char *encoder);
++
++/* Encoding on the CPU is by far the biggest load while live. Offers the graphics card once. */
++void OBSBasic::OfferHardwareEncoder()
++{
++	config_t *user = App()->GetUserConfig();
++	if (config_get_bool(user, "General", "StudioEncoderAsked") || Active() || !isVisible() ||
++	    !EncoderAvailable("obs_nvenc_h264_tex")) {
++		return;
++	}
++
++	const bool advanced = astrcmpi(config_get_string(activeConfiguration, "Output", "Mode"), "Advanced") == 0;
++	const std::string encoder = advanced ? config_get_string(activeConfiguration, "AdvOut", "Encoder")
++					     : config_get_string(activeConfiguration, "SimpleOutput", "StreamEncoder");
++	const bool software = advanced ? encoder == "obs_x264"
++				       : encoder == SIMPLE_ENCODER_X264 || encoder == SIMPLE_ENCODER_X264_LOWCPU;
++	if (!software) {
++		return;
++	}
++
++	config_set_bool(user, "General", "StudioEncoderAsked", true);
++
++	if (advanced) {
++		/* The settings of the encoders differ too much to switch them silently */
++		OBSMessageBox::information(this, QTStr("StudioEncoder.Title"), QTStr("StudioEncoder.Advanced"));
++		return;
++	}
++	if (OBSMessageBox::question(this, QTStr("StudioEncoder.Title"), QTStr("StudioEncoder.Text"),
++				    QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes) != QMessageBox::Yes ||
++	    Active()) {
++		return;
++	}
++
++	config_set_string(activeConfiguration, "SimpleOutput", "StreamEncoder", SIMPLE_ENCODER_NVENC);
++	const std::string recording = config_get_string(activeConfiguration, "SimpleOutput", "RecEncoder");
++	if (recording == SIMPLE_ENCODER_X264 || recording == SIMPLE_ENCODER_X264_LOWCPU) {
++		config_set_string(activeConfiguration, "SimpleOutput", "RecEncoder", SIMPLE_ENCODER_NVENC);
++	}
++	activeConfiguration.SaveSafe("tmp");
++	ResetOutputs();
++}
 diff --git a/frontend/widgets/OBSBasic_SysTray.cpp b/frontend/widgets/OBSBasic_SysTray.cpp
 index d2a2c3a..57528ef 100644
 --- a/frontend/widgets/OBSBasic_SysTray.cpp
@@ -25413,10 +27367,10 @@ index d2a2c3a..57528ef 100644
  
 diff --git a/frontend/widgets/StudioHeader.cpp b/frontend/widgets/StudioHeader.cpp
 new file mode 100644
-index 0000000..857bc60
+index 0000000..ca38851
 --- /dev/null
 +++ b/frontend/widgets/StudioHeader.cpp
-@@ -0,0 +1,206 @@
+@@ -0,0 +1,267 @@
 +#include "StudioHeader.hpp"
 +
 +#include <OBSApp.hpp>
@@ -25425,11 +27379,11 @@ index 0000000..857bc60
 +
 +#include <QHBoxLayout>
 +#include <QLabel>
++#include <QList>
 +#include <QMenuBar>
 +#include <QPainter>
 +#include <QPainterPath>
 +#include <QPushButton>
-+#include <QTimer>
 +
 +#include "moc_StudioHeader.cpp"
 +
@@ -25437,15 +27391,6 @@ index 0000000..857bc60
 +constexpr int kLineHeight = 4;
 +const QColor kCyan(0x19, 0xD3, 0xF3);
 +const QColor kMagenta(0xFF, 0x2E, 0x9A);
-+
-+QString formatTime(const QElapsedTimer &timer)
-+{
-+	const qint64 seconds = timer.elapsed() / 1000;
-+	return QString("%1:%2:%3")
-+		.arg(seconds / 3600, 2, 10, QChar('0'))
-+		.arg(seconds / 60 % 60, 2, 10, QChar('0'))
-+		.arg(seconds % 60, 2, 10, QChar('0'));
-+}
 +} // namespace
 +
 +StudioHeader::StudioHeader(QMenuBar *menuBar, QWidget *parent) : QWidget(parent)
@@ -25473,11 +27418,31 @@ index 0000000..857bc60
 +	streamButton = new QPushButton(this);
 +	streamButton->setObjectName("studioLive");
 +
-+	timer = new QTimer(this);
-+	timer->setInterval(1000);
-+	connect(timer, &QTimer::timeout, this, &StudioHeader::refresh);
++	stats = new QFrame(this);
++	stats->setObjectName("studioStats");
++	stats->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
++	QHBoxLayout *statsLayout = new QHBoxLayout(stats);
++	statsLayout->setContentsMargins(4, 0, 4, 0);
++	statsLayout->setSpacing(0);
++	auto addStat = [&](const char *name, const QString &text, const QString &widest, const char *tip) {
++		QLabel *label = new QLabel(text, stats);
++		label->setObjectName(name);
++		label->setAlignment(Qt::AlignCenter);
++		label->ensurePolished();
++		/* Fixed width, so that nothing moves when the numbers change */
++		label->setMinimumWidth(label->fontMetrics().horizontalAdvance(widest) + 22);
++		label->setToolTip(QTStr(tip));
++		statsLayout->addWidget(label);
++		return label;
++	};
++	streamTime = addStat("studioStreamTime", "00:00:00", QStringLiteral("\u25CF 00:00:00"), "StudioHeader.StreamTime");
++	recordTime = addStat("studioRecordTime", "00:00:00", QStringLiteral("\u25CF 00:00:00"), "StudioHeader.RecordTime");
++	cpu = addStat("studioCpu", "CPU: 0.0%", "CPU: 100.0%", "StudioHeader.Cpu");
++	fps = addStat("studioFps", "FPS", "00.00 / 00.00 FPS", "StudioHeader.Fps");
++	setTimes("00:00:00", "00:00:00");
 +
 +	/* Creates the native window on Windows, which sends a resize event right away */
++	menu = menuBar;
 +	menuBar->setParent(this);
 +	menuBar->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
 +
@@ -25488,6 +27453,7 @@ index 0000000..857bc60
 +	layout->addWidget(wordmark);
 +	layout->addWidget(menuBar);
 +	layout->addStretch(1);
++	layout->addWidget(stats);
 +	layout->addWidget(status);
 +	layout->addWidget(recordButton);
 +	layout->addWidget(streamButton);
@@ -25533,32 +27499,83 @@ index 0000000..857bc60
 +
 +void StudioHeader::updateVisibility()
 +{
-+	if (wordmark) {
-+		wordmark->setVisible(width() >= 1240);
++	/* Not everything exists yet when the first resize event arrives */
++	if (!layout()) {
++		return;
 +	}
-+	if (status) {
-+		status->setVisible(live || recording || width() >= 1040);
++
++	/* Hides the least important parts first, so that the window can still be small */
++	QList<QWidget *> order = {wordmark, status, fps, recordTime, streamTime, cpu};
++	if (!connected) {
++		/* The warning is now the most important part */
++		order = {wordmark, fps, recordTime, cpu, streamTime, status};
 +	}
++
++	auto widthOf = [](const QWidget *widget) { return qMax(widget->minimumWidth(), widget->sizeHint().width()); };
++	const QMargins margins = layout()->contentsMargins();
++	int needed = margins.left() + margins.right();
++	for (int i = 0; i < layout()->count(); i++) {
++		const QWidget *widget = layout()->itemAt(i)->widget();
++		if (widget == menu && !menu->actions().isEmpty()) {
++			/* The size hint of the menu bar is far too large */
++			const int right = menu->actionGeometry(menu->actions().last()).right();
++			needed += (right > 100 ? right : widthOf(widget)) + layout()->spacing();
++		} else if (widget && widget != stats) {
++			needed += widthOf(widget) + layout()->spacing();
++		}
++	}
++	needed += layout()->spacing() + 10;
++	for (const QWidget *widget : {streamTime, recordTime, cpu, fps}) {
++		needed += widthOf(widget);
++	}
++
++	for (QWidget *widget : order) {
++		const bool visible = needed <= width();
++		if (!visible) {
++			needed -= widthOf(widget);
++		}
++		widget->setVisible(visible);
++	}
++	stats->setVisible(!streamTime->isHidden() || !recordTime->isHidden() || !cpu->isHidden() || !fps->isHidden());
++}
++
++void StudioHeader::setUsage(const QString &cpuText, const QString &fpsText, const QString &frames)
++{
++	cpu->setText(cpuText);
++	fps->setText(fpsText);
++	fps->setToolTip(QTStr("StudioHeader.Fps") + "\n" + frames);
++}
++
++void StudioHeader::setTimes(const QString &stream, const QString &record)
++{
++	streamTime->setText(QStringLiteral("\u25CF ") + stream);
++	recordTime->setText(QStringLiteral("\u25CF ") + record);
++}
++
++void StudioHeader::setConnected(bool enabled)
++{
++	connected = enabled;
++	refresh();
 +}
 +
 +void StudioHeader::refresh()
 +{
-+	QStringList parts;
-+	if (live) {
-+		parts << "LIVE  " + formatTime(streamTime);
++	if (!live) {
++		connected = true;
 +	}
-+	if (recording) {
-+		parts << "REC  " + formatTime(recordTime);
-+	}
-+	status->setText(parts.isEmpty() ? QTStr("StudioHeader.Offline") : parts.join("   "));
++	setClasses(status, !connected ? "warning" : live ? "on-air" : recording ? "recording" : "");
++	setClasses(streamTime, live ? "on-air" : "");
++	setClasses(recordTime, recording ? "recording" : "");
++	status->setText(!connected  ? QTStr("StudioHeader.Reconnecting")
++			: live      ? QStringLiteral("LIVE")
++			: recording ? QStringLiteral("REC")
++				    : QTStr("StudioHeader.Offline"));
++	updateVisibility();
 +}
 +
 +void StudioHeader::setLive(bool enabled)
 +{
 +	live = enabled;
-+	setClasses(status, live ? "on-air" : recording ? "recording" : "");
-+	updateVisibility();
-+	live || recording ? timer->start() : timer->stop();
 +	refresh();
 +	update();
 +	emit liveChanged(live);
@@ -25584,7 +27601,6 @@ index 0000000..857bc60
 +
 +void StudioHeader::streamStarted()
 +{
-+	streamTime.start();
 +	streamButton->setEnabled(true);
 +	streamButton->setText(QTStr("Basic.Main.StopStreaming"));
 +	setClasses(streamButton, "state-active");
@@ -25606,7 +27622,6 @@ index 0000000..857bc60
 +
 +void StudioHeader::recordStarted()
 +{
-+	recordTime.start();
 +	recordButton->setText(QTStr("Basic.Main.StopRecording"));
 +	setClasses(recordButton, "state-active");
 +	setRecording(true);
@@ -25625,20 +27640,17 @@ index 0000000..857bc60
 +}
 diff --git a/frontend/widgets/StudioHeader.hpp b/frontend/widgets/StudioHeader.hpp
 new file mode 100644
-index 0000000..2816c7d
+index 0000000..40750f9
 --- /dev/null
 +++ b/frontend/widgets/StudioHeader.hpp
-@@ -0,0 +1,51 @@
+@@ -0,0 +1,55 @@
 +#pragma once
 +
-+#include <QElapsedTimer>
-+#include <QPointer>
 +#include <QWidget>
 +
 +class QLabel;
 +class QMenuBar;
 +class QPushButton;
-+class QTimer;
 +
 +/* Bar at the top of the main window with logo, menus, status and the buttons to go live and record */
 +class StudioHeader : public QWidget {
@@ -25646,11 +27658,15 @@ index 0000000..2816c7d
 +
 +	QLabel *wordmark = nullptr;
 +	QLabel *status = nullptr;
-+	QTimer *timer = nullptr;
-+	QElapsedTimer streamTime;
-+	QElapsedTimer recordTime;
++	QMenuBar *menu = nullptr;
++	QWidget *stats = nullptr;
++	QLabel *streamTime = nullptr;
++	QLabel *recordTime = nullptr;
++	QLabel *cpu = nullptr;
++	QLabel *fps = nullptr;
 +	bool live = false;
 +	bool recording = false;
++	bool connected = true;
 +
 +	void refresh();
 +	void updateVisibility();
@@ -25668,6 +27684,9 @@ index 0000000..2816c7d
 +	StudioHeader(QMenuBar *menuBar, QWidget *parent);
 +
 +public slots:
++	void setUsage(const QString &cpu, const QString &fps, const QString &frames);
++	void setTimes(const QString &stream, const QString &record);
++	void setConnected(bool connected);
 +	void streamPreparing();
 +	void streamStarting();
 +	void streamStarted();
@@ -25680,6 +27699,61 @@ index 0000000..2816c7d
 +signals:
 +	void liveChanged(bool live);
 +};
+diff --git a/libobs/obs-display.c b/libobs/obs-display.c
+index c5ddaf5..48f4674 100644
+--- a/libobs/obs-display.c
++++ b/libobs/obs-display.c
+@@ -242,6 +242,10 @@ void render_display(struct obs_display *display)
+ 	if (!display || !display->enabled)
+ 		return;
+ 
++	if (++display->frame_counter < os_atomic_load_long(&display->frame_interval))
++		return;
++	display->frame_counter = 0;
++
+ 	/* -------------------------------------------- */
+ 
+ 	pthread_mutex_lock(&display->draw_info_mutex);
+@@ -278,6 +282,12 @@ void render_display(struct obs_display *display)
+ 	}
+ }
+ 
++void obs_display_set_frame_interval(obs_display_t *display, uint32_t interval)
++{
++	if (display)
++		os_atomic_set_long(&display->frame_interval, (long)interval);
++}
++
+ void obs_display_set_enabled(obs_display_t *display, bool enable)
+ {
+ 	if (display)
+diff --git a/libobs/obs-internal.h b/libobs/obs-internal.h
+index c326604..d8f1cc8 100644
+--- a/libobs/obs-internal.h
++++ b/libobs/obs-internal.h
+@@ -301,6 +301,8 @@ struct obs_display {
+ 	pthread_mutex_t draw_info_mutex;
+ 	DARRAY(struct draw_callback) draw_callbacks;
+ 	bool use_clear_workaround;
++	volatile long frame_interval;
++	long frame_counter;
+ 
+ 	struct obs_display *next;
+ 	struct obs_display **prev_next;
+diff --git a/libobs/obs.h b/libobs/obs.h
+index dbc5ed3..0a17b49 100644
+--- a/libobs/obs.h
++++ b/libobs/obs.h
+@@ -1048,6 +1048,9 @@ EXPORT void obs_display_remove_draw_callback(obs_display_t *display,
+ 					     void (*draw)(void *param, uint32_t cx, uint32_t cy), void *param);
+ 
+ EXPORT void obs_display_set_enabled(obs_display_t *display, bool enable);
++
++/** Draws only every nth frame of a display to save resources, outputs are not affected */
++EXPORT void obs_display_set_frame_interval(obs_display_t *display, uint32_t interval);
+ EXPORT bool obs_display_enabled(obs_display_t *display);
+ 
+ EXPORT void obs_display_set_background_color(obs_display_t *display, uint32_t color);
 diff --git a/plugins/CMakeLists.txt b/plugins/CMakeLists.txt
 index 397b703..66b179f 100644
 --- a/plugins/CMakeLists.txt
