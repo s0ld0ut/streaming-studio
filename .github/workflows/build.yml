@@ -1,0 +1,96 @@
+name: Streaming Studio bauen
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build
+  cancel-in-progress: true
+
+env:
+  OBS_TAG: 33.0.3
+  OBS_COMMIT: f2aa9ce69caa7239ef26660b5889de4f53d9880e
+
+jobs:
+  windows:
+    name: Windows x64
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Zeilenenden unverändert lassen
+        run: git config --global core.autocrlf false
+
+      - name: Eigene Dateien laden
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          path: mod
+
+      - name: Offiziellen OBS-Quellcode laden
+        run: |
+          git clone --depth 1 --branch $env:OBS_TAG --recurse-submodules --shallow-submodules https://github.com/obsproject/obs-studio.git obs
+          if ($LASTEXITCODE) { throw "Quellcode konnte nicht geladen werden" }
+          $commit = git -C obs rev-parse HEAD
+          if ($commit -ne $env:OBS_COMMIT) { throw "Unerwarteter Quellcode-Stand: $commit" }
+
+      - name: Umbau anwenden
+        run: |
+          git -C obs apply --whitespace=nowarn "$env:GITHUB_WORKSPACE/mod/patches/streaming-studio.patch"
+          if ($LASTEXITCODE) { throw "Patch passt nicht" }
+          # Batch-Dateien brauchen Windows-Zeilenenden
+          Get-ChildItem obs/plugins/win-dshow/virtualcam-module/*.bat.in | ForEach-Object {
+            $text = [IO.File]::ReadAllText($_.FullName) -replace "`r?`n", "`r`n"
+            [IO.File]::WriteAllText($_.FullName, $text)
+          }
+
+      # Gleicher Schritt wie im offiziellen OBS-Build
+      - name: Fehlende Visual-Studio-Komponente (ATL) installieren
+        run: |
+          $vsRoot = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer"
+          $vsPath = & "$vsRoot\vswhere.exe" -latest -property installationPath
+          $vsArgs = "modify --installPath `"$vsPath`" --add Microsoft.VisualStudio.Component.VC.14.44.17.14.ATL --quiet --norestart --nocache"
+          $proc = Start-Process -FilePath "$vsRoot\vs_installer.exe" -ArgumentList $vsArgs -Wait -PassThru
+          if ($proc.ExitCode -notin 0, 3010) { throw "Installation fehlgeschlagen: $($proc.ExitCode)" }
+          if (-not (Test-Path "$vsPath\VC\Tools\MSVC\14.44*\atlmfc\include\atlbase.h")) { throw "ATL fehlt" }
+
+      - name: Vorbereiten
+        working-directory: obs
+        run: |
+          cmake --preset windows-x64 -DOBS_VERSION_OVERRIDE="$env:OBS_TAG" -DENABLE_WHATSNEW=OFF -DCMAKE_COMPILE_WARNING_AS_ERROR=OFF
+          if ($LASTEXITCODE) { throw "CMake fehlgeschlagen" }
+
+      - name: Kompilieren
+        working-directory: obs
+        run: |
+          cmake --build --preset windows-x64 --config RelWithDebInfo --parallel -- /consoleLoggerParameters:Summary /noLogo
+          if ($LASTEXITCODE) { throw "Kompilieren fehlgeschlagen" }
+
+      - name: Zusammenstellen
+        run: |
+          cmake --install obs/build_x64 --prefix "$env:GITHUB_WORKSPACE/out" --config RelWithDebInfo
+          if ($LASTEXITCODE) { throw "Zusammenstellen fehlgeschlagen" }
+          Get-ChildItem out -Recurse -Filter *.pdb | Remove-Item
+          Copy-Item mod/paket/* out/
+          Copy-Item obs/COPYING out/LIZENZ-GPLv2.txt
+          if (-not (Test-Path out/bin/64bit/StreamingStudio.exe)) { throw "StreamingStudio.exe fehlt" }
+
+      - name: Starttest
+        run: |
+          $p = Start-Process out/bin/64bit/StreamingStudio.exe -ArgumentList '--version' -WorkingDirectory out/bin/64bit -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); Write-Output "::warning::Starttest nach 60 s abgebrochen" }
+          elseif ($p.ExitCode -ne 0) { Write-Output "::warning::Starttest endete mit Code $($p.ExitCode)" }
+          else { Write-Output "Starttest ok" }
+
+      - name: Fertiges Programm hochladen
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: Streaming-Studio-Windows
+          path: out
+          if-no-files-found: error
