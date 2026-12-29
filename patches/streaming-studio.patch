@@ -57,9 +57,18 @@ index 3883a53..61604c9 100644
 -set_target_properties_obs(obs-studio PROPERTIES FOLDER frontend OUTPUT_NAME "$<IF:$<PLATFORM_ID:Windows>,obs64,obs>")
 +set_target_properties_obs(obs-studio PROPERTIES FOLDER frontend OUTPUT_NAME "$<IF:$<PLATFORM_ID:Windows>,StreamingStudio,obs>")
 diff --git a/frontend/OBSApp.cpp b/frontend/OBSApp.cpp
-index 72f1bd1..19a636b 100644
+index 72f1bd1..76d0226 100644
 --- a/frontend/OBSApp.cpp
 +++ b/frontend/OBSApp.cpp
+@@ -396,7 +396,7 @@ void OBSApp::InitUserConfigDefaults()
+ 	config_set_default_bool(userConfig, "BasicWindow", "SaveProjectors", false);
+ 	config_set_default_bool(userConfig, "BasicWindow", "ShowTransitions", true);
+ 	config_set_default_bool(userConfig, "BasicWindow", "ShowListboxToolbars", true);
+-	config_set_default_bool(userConfig, "BasicWindow", "ShowStatusBar", true);
++	config_set_default_bool(userConfig, "BasicWindow", "ShowStatusBar", false);
+ 	config_set_default_bool(userConfig, "BasicWindow", "ShowSourceIcons", true);
+ 	config_set_default_bool(userConfig, "BasicWindow", "ShowContextToolbars", true);
+ 	config_set_default_bool(userConfig, "BasicWindow", "StudioModeLabels", true);
 @@ -435,21 +435,21 @@ static bool MakeUserDirs()
  {
  	char path[512];
@@ -5025,16 +5034,15 @@ index 2af0c10..4db91ab 100644
  	void setLevels(const float magnitude[MAX_AUDIO_CHANNELS], const float peak[MAX_AUDIO_CHANNELS],
 diff --git a/frontend/data/NEUERUNGEN.txt b/frontend/data/NEUERUNGEN.txt
 new file mode 100644
-index 0000000..ad7d388
+index 0000000..d1e5ce7
 --- /dev/null
 +++ b/frontend/data/NEUERUNGEN.txt
-@@ -0,0 +1,6 @@
+@@ -0,0 +1,5 @@
 +Neu in dieser Version:
-+- Stream-Bericht nach jedem Stream: Zuschauer, Dauer, Clips, Ausfälle, Subs, Follower und Bits
-+- Streamzeit, Aufnahmezeit, CPU und FPS stehen jetzt auch oben in der Kopfleiste
-+- Sparmodus: Vorschau und Pegel brauchen weniger CPU, vor allem während du spielst
-+- Ausgeblendete Twitch-Docks laufen nicht mehr im Hintergrund weiter
-+- Bietet an, den Stream von der NVIDIA-Grafikkarte statt der CPU berechnen zu lassen
++- Seitenleiste entfernt, dadurch mehr Platz für die Vorschau
++- Leiste unten entfernt, Zeiten, CPU und FPS stehen nur noch oben
++- Docks, Twitch-Docks und Studio-Modus schaltest du jetzt über die Menüs "Docks" und "Ansicht"
++- Anleitung zum Verbinden der Twitch-Zahlen korrigiert
 diff --git a/frontend/data/license/Inter-OFL.txt b/frontend/data/license/Inter-OFL.txt
 new file mode 100644
 index 0000000..9b2ca37
@@ -5134,7 +5142,7 @@ index 0000000..9b2ca37
 +FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 +OTHER DEALINGS IN THE FONT SOFTWARE.
 diff --git a/frontend/data/locale/de-DE.ini b/frontend/data/locale/de-DE.ini
-index 537bf86..c59c01f 100644
+index 537bf86..2b503e0 100644
 --- a/frontend/data/locale/de-DE.ini
 +++ b/frontend/data/locale/de-DE.ini
 @@ -110,12 +110,12 @@ Grid="Raster"
@@ -5328,7 +5336,7 @@ index 537bf86..c59c01f 100644
  PluginManager.Section.Missing.Title="Fehlend"
  PluginManager.Section.Missing.Description="Diese Plugins wurden zuvor installiert, können aber nicht mehr gefunden werden."
  PluginManager.Button.Enable="Plugin \"%1\" aktivieren"
-@@ -1358,3 +1358,77 @@ EncoderMissing.NVENC.Reason.DriverOutdated="Veraltete Grafiktreiber"
+@@ -1358,3 +1358,73 @@ EncoderMissing.NVENC.Reason.DriverOutdated="Veraltete Grafiktreiber"
  EncoderMissing.NVENC.Reason.NoSupportedDevices="Keine NVIDIA-Geräte mit NVENC-Unterstützung gefunden"
  EncoderMissing.NVENC.Reason.SessionLimitExceeded="Kodierer-Sitzungslimit überschritten"
  EncoderMissing.NVENC.Reason.AV1Unsupported="Die AV1-Kodierung wird von keiner installierten NVIDIA-Grafikkarte unterstützt"
@@ -5352,11 +5360,6 @@ index 537bf86..c59c01f 100644
 +StudioHeader.Offline="OFFLINE"
 +StudioHeader.GoLive="Live gehen"
 +StudioHeader.Record="Aufnehmen"
-+StudioHeader.Rail="Seitenleiste"
-+StudioHeader.Mixer="Mixer"
-+StudioHeader.Transitions="Übergänge"
-+StudioHeader.StudioMode="Vorschau"
-+StudioHeader.Settings="Optionen"
 +StudioHeader.StreamTime="Streamzeit"
 +StudioHeader.RecordTime="Aufnahmezeit"
 +StudioHeader.Cpu="CPU-Auslastung von Streaming Studio"
@@ -5398,7 +5401,7 @@ index 537bf86..c59c01f 100644
 +StreamReport.Overview="Übersicht auf Twitch"
 +StreamReport.Folder="Stream-Berichte öffnen"
 +TwitchStats.Title="Twitch-Zahlen verbinden"
-+TwitchStats.Info="<b>Das machst du nur einmal:</b><ol><li>Klick auf <b>Twitch-Seite öffnen</b> und melde dich an.</li><li>Name: zum Beispiel <b>Streaming Studio S0LD</b> (muss einmalig sein)</li><li>OAuth-Redirect-URL: <b>http://localhost</b></li><li>Kategorie: <b>Broadcaster Suite</b></li><li>Client-Typ: <b>Öffentlich</b> (Public)</li><li>Klick auf <b>Erstellen</b>, danach auf <b>Verwalten</b>. Kopiere die <b>Client-ID</b> und füge sie hier ein.</li></ol>Ein Passwort oder Client-Geheimnis wird nicht gebraucht."
++TwitchStats.Info="<b>Das machst du nur einmal:</b><ol><li>Klick auf <b>Twitch-Seite öffnen</b> und melde dich an.</li><li>Name: zum Beispiel <b>Streaming Studio S0LD</b> (muss einmalig sein)</li><li>OAuth-Redirect-URL: <b>https://localhost</b></li><li>Kategorie: <b>Broadcaster Suite</b></li><li>Client-Typ: <b>Öffentlich</b> (Public)</li><li>Klick auf <b>Erstellen</b>, danach auf <b>Verwalten</b>. Kopiere die <b>Client-ID</b> und füge sie hier ein.</li></ol>Ein Passwort oder Client-Geheimnis wird nicht gebraucht."
 +TwitchStats.Console="Twitch-Seite öffnen"
 +TwitchStats.ClientId="Client-ID"
 +TwitchStats.Connect="Verbinden"
@@ -5406,8 +5409,9 @@ index 537bf86..c59c01f 100644
 +TwitchStats.Waiting="Bestätige jetzt im Browser den Code <b>%1</b>. Danach geht es hier von selbst weiter."
 +TwitchStats.BadClientId="Twitch hat die Client-ID nicht angenommen. Prüfe, ob sie vollständig ist und der Client-Typ auf „Öffentlich“ steht."
 +TwitchStats.Failed="Das hat nicht geklappt oder der Code ist abgelaufen. Klick noch einmal auf Verbinden."
++TwitchConnect.Toggle="Twitch-Docks ein-/ausblenden"
 diff --git a/frontend/data/locale/en-US.ini b/frontend/data/locale/en-US.ini
-index 3046ec3..f8f1094 100644
+index 3046ec3..7959ce6 100644
 --- a/frontend/data/locale/en-US.ini
 +++ b/frontend/data/locale/en-US.ini
 @@ -124,16 +124,16 @@ ComingSoon="Coming Soon"
@@ -5621,7 +5625,7 @@ index 3046ec3..f8f1094 100644
  PluginManager.Section.Missing.Title="Missing"
  PluginManager.Section.Missing.Description="These plugins were previously installed but can no longer be found."
  PluginManager.Button.Enable="Enable %1 plugin"
-@@ -1727,3 +1727,77 @@ EncoderMissing.NVENC.Reason.DriverOutdated="Outdated driver"
+@@ -1727,3 +1727,73 @@ EncoderMissing.NVENC.Reason.DriverOutdated="Outdated driver"
  EncoderMissing.NVENC.Reason.NoSupportedDevices="No NVIDIA devices with NVENC support found"
  EncoderMissing.NVENC.Reason.SessionLimitExceeded="Encoder session limit exceeded"
  EncoderMissing.NVENC.Reason.AV1Unsupported="AV1 encoding is not supported by any of the system's NVIDIA GPUs"
@@ -5645,11 +5649,6 @@ index 3046ec3..f8f1094 100644
 +StudioHeader.Offline="OFFLINE"
 +StudioHeader.GoLive="Go live"
 +StudioHeader.Record="Record"
-+StudioHeader.Rail="Side bar"
-+StudioHeader.Mixer="Mixer"
-+StudioHeader.Transitions="Transitions"
-+StudioHeader.StudioMode="Studio"
-+StudioHeader.Settings="Settings"
 +StudioHeader.StreamTime="Stream time"
 +StudioHeader.RecordTime="Recording time"
 +StudioHeader.Cpu="CPU usage of Streaming Studio"
@@ -5691,7 +5690,7 @@ index 3046ec3..f8f1094 100644
 +StreamReport.Overview="Overview on Twitch"
 +StreamReport.Folder="Open stream reports"
 +TwitchStats.Title="Connect Twitch numbers"
-+TwitchStats.Info="<b>You do this only once:</b><ol><li>Click <b>Open Twitch page</b> and sign in.</li><li>Name: for example <b>Streaming Studio</b> plus your name (must be unique)</li><li>OAuth Redirect URL: <b>http://localhost</b></li><li>Category: <b>Broadcaster Suite</b></li><li>Client Type: <b>Public</b></li><li>Click <b>Create</b>, then <b>Manage</b>. Copy the <b>Client ID</b> and paste it here.</li></ol>No password or client secret is needed."
++TwitchStats.Info="<b>You do this only once:</b><ol><li>Click <b>Open Twitch page</b> and sign in.</li><li>Name: for example <b>Streaming Studio</b> plus your name (must be unique)</li><li>OAuth Redirect URL: <b>https://localhost</b></li><li>Category: <b>Broadcaster Suite</b></li><li>Client Type: <b>Public</b></li><li>Click <b>Create</b>, then <b>Manage</b>. Copy the <b>Client ID</b> and paste it here.</li></ol>No password or client secret is needed."
 +TwitchStats.Console="Open Twitch page"
 +TwitchStats.ClientId="Client ID"
 +TwitchStats.Connect="Connect"
@@ -5699,6 +5698,7 @@ index 3046ec3..f8f1094 100644
 +TwitchStats.Waiting="Now confirm the code <b>%1</b> in the browser. This window then continues by itself."
 +TwitchStats.BadClientId="Twitch did not accept the client ID. Check that it is complete and that the client type is Public."
 +TwitchStats.Failed="That did not work or the code has expired. Click Connect again."
++TwitchConnect.Toggle="Show/hide Twitch docks"
 diff --git a/frontend/data/themes/Neon/checkbox_checked.svg b/frontend/data/themes/Neon/checkbox_checked.svg
 new file mode 100644
 index 0000000..47cde74
@@ -5818,132 +5818,6 @@ index 0000000..8cf8434
 +++ b/frontend/data/themes/Neon/popout.svg
 @@ -0,0 +1 @@
 +<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#E6E9F5" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6 M20 4l-8 8 M10 5H4v15h15v-6"/></svg>
-diff --git a/frontend/data/themes/Neon/rail-chat-on.svg b/frontend/data/themes/Neon/rail-chat-on.svg
-new file mode 100644
-index 0000000..d30c80d
---- /dev/null
-+++ b/frontend/data/themes/Neon/rail-chat-on.svg
-@@ -0,0 +1 @@
-+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#19D3F3" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v11h-7l-5 5v-5H4z M9 8v3 M14 8v3"/></svg>
-diff --git a/frontend/data/themes/Neon/rail-chat.svg b/frontend/data/themes/Neon/rail-chat.svg
-new file mode 100644
-index 0000000..943e920
---- /dev/null
-+++ b/frontend/data/themes/Neon/rail-chat.svg
-@@ -0,0 +1 @@
-+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#9AA3C7" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v11h-7l-5 5v-5H4z M9 8v3 M14 8v3"/></svg>
-diff --git a/frontend/data/themes/Neon/rail-controls-on.svg b/frontend/data/themes/Neon/rail-controls-on.svg
-new file mode 100644
-index 0000000..2f09165
---- /dev/null
-+++ b/frontend/data/themes/Neon/rail-controls-on.svg
-@@ -0,0 +1 @@
-+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#19D3F3" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4.500 19 12 6 19.500z"/></svg>
-diff --git a/frontend/data/themes/Neon/rail-controls.svg b/frontend/data/themes/Neon/rail-controls.svg
-new file mode 100644
-index 0000000..f2d42ee
---- /dev/null
-+++ b/frontend/data/themes/Neon/rail-controls.svg
-@@ -0,0 +1 @@
-+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#9AA3C7" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4.500 19 12 6 19.500z"/></svg>
-diff --git a/frontend/data/themes/Neon/rail-mixer-on.svg b/frontend/data/themes/Neon/rail-mixer-on.svg
-new file mode 100644
-index 0000000..ee3a3c4
---- /dev/null
-+++ b/frontend/data/themes/Neon/rail-mixer-on.svg
-@@ -0,0 +1 @@
-+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#19D3F3" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4v7 M5 16v4 M12 4v3 M12 12v8 M19 4v9 M19 18v2 M3 13.500h4 M10 9.500h4 M17 15.500h4"/></svg>
-diff --git a/frontend/data/themes/Neon/rail-mixer.svg b/frontend/data/themes/Neon/rail-mixer.svg
-new file mode 100644
-index 0000000..1b4da56
---- /dev/null
-+++ b/frontend/data/themes/Neon/rail-mixer.svg
-@@ -0,0 +1 @@
-+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#9AA3C7" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4v7 M5 16v4 M12 4v3 M12 12v8 M19 4v9 M19 18v2 M3 13.500h4 M10 9.500h4 M17 15.500h4"/></svg>
-diff --git a/frontend/data/themes/Neon/rail-scenes-on.svg b/frontend/data/themes/Neon/rail-scenes-on.svg
-new file mode 100644
-index 0000000..90c0072
---- /dev/null
-+++ b/frontend/data/themes/Neon/rail-scenes-on.svg
-@@ -0,0 +1 @@
-+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#19D3F3" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h9l-2 6H4z M15.5 5H20v6h-6.5z M4 14h5l-2 5H4z M11.500 14H20v5H9.500z"/></svg>
-diff --git a/frontend/data/themes/Neon/rail-scenes.svg b/frontend/data/themes/Neon/rail-scenes.svg
-new file mode 100644
-index 0000000..fe78a21
---- /dev/null
-+++ b/frontend/data/themes/Neon/rail-scenes.svg
-@@ -0,0 +1 @@
-+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#9AA3C7" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h9l-2 6H4z M15.5 5H20v6h-6.5z M4 14h5l-2 5H4z M11.500 14H20v5H9.500z"/></svg>
-diff --git a/frontend/data/themes/Neon/rail-settings-on.svg b/frontend/data/themes/Neon/rail-settings-on.svg
-new file mode 100644
-index 0000000..5276675
---- /dev/null
-+++ b/frontend/data/themes/Neon/rail-settings-on.svg
-@@ -0,0 +1 @@
-+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#19D3F3" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9 M19 7h1 M4 17h1 M11 17h9 M16 4.500v5 M8 14.500v5"/></svg>
-diff --git a/frontend/data/themes/Neon/rail-settings.svg b/frontend/data/themes/Neon/rail-settings.svg
-new file mode 100644
-index 0000000..e2447dd
---- /dev/null
-+++ b/frontend/data/themes/Neon/rail-settings.svg
-@@ -0,0 +1 @@
-+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#9AA3C7" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9 M19 7h1 M4 17h1 M11 17h9 M16 4.500v5 M8 14.500v5"/></svg>
-diff --git a/frontend/data/themes/Neon/rail-sources-on.svg b/frontend/data/themes/Neon/rail-sources-on.svg
-new file mode 100644
-index 0000000..d9f6082
---- /dev/null
-+++ b/frontend/data/themes/Neon/rail-sources-on.svg
-@@ -0,0 +1 @@
-+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#19D3F3" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.500 21 8l-9 4.500L3 8z M3.500 12.500 12 17l8.500-4.500 M3.500 16.500 12 21l8.500-4.500"/></svg>
-diff --git a/frontend/data/themes/Neon/rail-sources.svg b/frontend/data/themes/Neon/rail-sources.svg
-new file mode 100644
-index 0000000..9ed78cf
---- /dev/null
-+++ b/frontend/data/themes/Neon/rail-sources.svg
-@@ -0,0 +1 @@
-+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#9AA3C7" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.500 21 8l-9 4.500L3 8z M3.500 12.500 12 17l8.500-4.500 M3.500 16.500 12 21l8.500-4.500"/></svg>
-diff --git a/frontend/data/themes/Neon/rail-stats-on.svg b/frontend/data/themes/Neon/rail-stats-on.svg
-new file mode 100644
-index 0000000..cdde964
---- /dev/null
-+++ b/frontend/data/themes/Neon/rail-stats-on.svg
-@@ -0,0 +1 @@
-+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#19D3F3" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V11 M10 20V5 M16 20v-7 M22 20H2 M21.500 8.500v0"/></svg>
-diff --git a/frontend/data/themes/Neon/rail-stats.svg b/frontend/data/themes/Neon/rail-stats.svg
-new file mode 100644
-index 0000000..3aec308
---- /dev/null
-+++ b/frontend/data/themes/Neon/rail-stats.svg
-@@ -0,0 +1 @@
-+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#9AA3C7" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V11 M10 20V5 M16 20v-7 M22 20H2 M21.500 8.500v0"/></svg>
-diff --git a/frontend/data/themes/Neon/rail-studio-on.svg b/frontend/data/themes/Neon/rail-studio-on.svg
-new file mode 100644
-index 0000000..965af76
---- /dev/null
-+++ b/frontend/data/themes/Neon/rail-studio-on.svg
-@@ -0,0 +1 @@
-+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#19D3F3" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h8v11H3z M13 5h8v11h-8z M8 20h8"/></svg>
-diff --git a/frontend/data/themes/Neon/rail-studio.svg b/frontend/data/themes/Neon/rail-studio.svg
-new file mode 100644
-index 0000000..b6576f0
---- /dev/null
-+++ b/frontend/data/themes/Neon/rail-studio.svg
-@@ -0,0 +1 @@
-+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#9AA3C7" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h8v11H3z M13 5h8v11h-8z M8 20h8"/></svg>
-diff --git a/frontend/data/themes/Neon/rail-transitions-on.svg b/frontend/data/themes/Neon/rail-transitions-on.svg
-new file mode 100644
-index 0000000..35e8fd7
---- /dev/null
-+++ b/frontend/data/themes/Neon/rail-transitions-on.svg
-@@ -0,0 +1 @@
-+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#19D3F3" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h9l-4 14H3z M15.500 5H21v14h-9.500z"/></svg>
-diff --git a/frontend/data/themes/Neon/rail-transitions.svg b/frontend/data/themes/Neon/rail-transitions.svg
-new file mode 100644
-index 0000000..49869eb
---- /dev/null
-+++ b/frontend/data/themes/Neon/rail-transitions.svg
-@@ -0,0 +1 @@
-+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#9AA3C7" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h9l-4 14H3z M15.500 5H21v14h-9.500z"/></svg>
 diff --git a/frontend/data/themes/Neon/src-audio.svg b/frontend/data/themes/Neon/src-audio.svg
 new file mode 100644
 index 0000000..a58515a
@@ -6086,10 +5960,10 @@ index 0000000..5f70137
 +<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#E6E9F5" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.500h3.500L12 5.500v13L7.500 14.500H4z M15.500 9a4.500 4.500 0 0 1 0 6 M18.500 6.500a8.500 8.500 0 0 1 0 11"/></svg>
 diff --git a/frontend/data/themes/Yami_Neon.ovt b/frontend/data/themes/Yami_Neon.ovt
 new file mode 100644
-index 0000000..238117f
+index 0000000..436f5c4
 --- /dev/null
 +++ b/frontend/data/themes/Yami_Neon.ovt
-@@ -0,0 +1,685 @@
+@@ -0,0 +1,650 @@
 +/* Streaming Studio - Neon
 + * Variant of Yami (OBS Studio, GPLv2). Dark blue-black surfaces, cyan for
 + * selection and focus, magenta only for "on air" states. */
@@ -6586,41 +6460,6 @@ index 0000000..238117f
 +    background: #42121F;
 +    border-color: var(--red2);
 +    color: var(--text_light);
-+}
-+
-+#studioRail {
-+    background-color: #0A0E26;
-+    border: none;
-+    border-right: 1px solid var(--border_color);
-+    margin: 0;
-+    padding: 6px 4px;
-+    spacing: 4px;
-+}
-+
-+#studioRail QToolButton {
-+    background: transparent;
-+    border: 1px solid transparent;
-+    border-radius: 12px;
-+    color: var(--text_muted);
-+    font-size: 8pt;
-+    font-weight: 600;
-+    padding: 5px 0px 3px;
-+}
-+
-+#studioRail QToolButton:hover {
-+    background: var(--grey5);
-+    border-color: var(--grey4);
-+    color: var(--text_light);
-+}
-+
-+#studioRail QToolButton:focus {
-+    border-color: var(--cyan);
-+}
-+
-+#studioRail QToolButton:checked {
-+    background: #0D2440;
-+    border-color: #0D2440;
-+    color: var(--cyan);
 +}
 +
 +#canvasEditor {
@@ -26512,7 +26351,7 @@ index 1cb1ef0..5bff46c 100644
  	}
  
 diff --git a/frontend/widgets/OBSBasic.cpp b/frontend/widgets/OBSBasic.cpp
-index 049a8b8..b6610cb 100644
+index 049a8b8..08c9d1a 100644
 --- a/frontend/widgets/OBSBasic.cpp
 +++ b/frontend/widgets/OBSBasic.cpp
 @@ -18,6 +18,9 @@
@@ -26534,7 +26373,7 @@ index 049a8b8..b6610cb 100644
  	blog(LOG_INFO, "%s", name.str().c_str());
  	blog(LOG_INFO, "---------------------------------");
  
-@@ -1102,6 +1105,10 @@ void OBSBasic::OBSInit()
+@@ -1102,6 +1105,14 @@ void OBSBasic::OBSInit()
  					      this);
  		ui->menuDocks->insertAction(ui->scenesDock->toggleViewAction(), action);
  		connect(action, &QAction::triggered, this, &OBSBasic::ManageExtraBrowserDocks);
@@ -26542,10 +26381,14 @@ index 049a8b8..b6610cb 100644
 +		QAction *twitchAction = new QAction(QTStr("TwitchConnect.Menu"), this);
 +		ui->menuDocks->insertAction(action, twitchAction);
 +		connect(twitchAction, &QAction::triggered, this, [this]() { ConnectTwitch(this); });
++
++		QAction *twitchToggle = new QAction(QTStr("TwitchConnect.Toggle"), this);
++		ui->menuDocks->insertAction(action, twitchToggle);
++		connect(twitchToggle, &QAction::triggered, this, &OBSBasic::ToggleTwitchDocks);
  		ui->menuDocks->insertSeparator(ui->scenesDock->toggleViewAction());
  
  		LoadExtraBrowserDocks();
-@@ -1115,6 +1122,8 @@ void OBSBasic::OBSInit()
+@@ -1115,6 +1126,8 @@ void OBSBasic::OBSInit()
  	}
  #endif
  
@@ -26554,7 +26397,7 @@ index 049a8b8..b6610cb 100644
  	const char *dockStateStr = config_get_string(App()->GetUserConfig(), "BasicWindow", "DockState");
  
  	if (!dockStateStr) {
-@@ -1145,6 +1154,7 @@ void OBSBasic::OBSInit()
+@@ -1145,6 +1158,7 @@ void OBSBasic::OBSInit()
  	bool sideDocks = config_get_bool(App()->GetUserConfig(), "BasicWindow", "SideDocks");
  	ui->sideDocks->setChecked(sideDocks);
  	setDockCornersVertical(sideDocks);
@@ -26562,7 +26405,7 @@ index 049a8b8..b6610cb 100644
  
  	SystemTray(true);
  
-@@ -1176,6 +1186,13 @@ void OBSBasic::OBSInit()
+@@ -1176,6 +1190,13 @@ void OBSBasic::OBSInit()
  #endif
  	TimedCheckForUpdates();
  
@@ -26576,7 +26419,7 @@ index 049a8b8..b6610cb 100644
  	emit userSettingChanged("BasicWindow", "VerticalVolumeControl");
  
  	if (config_get_bool(activeConfiguration, "General", "OpenStatsOnStartup")) {
-@@ -1220,14 +1237,24 @@ void OBSBasic::OBSInit()
+@@ -1220,14 +1241,24 @@ void OBSBasic::OBSInit()
  #endif
  
  #if defined(_WIN32) || defined(__APPLE__)
@@ -26602,7 +26445,7 @@ index 049a8b8..b6610cb 100644
  #ifndef WHATSNEW_ENABLED
  	delete ui->actionShowWhatsNew;
  	ui->actionShowWhatsNew = nullptr;
-@@ -1861,6 +1888,8 @@ void OBSBasic::closeWindow()
+@@ -1861,6 +1892,8 @@ void OBSBasic::closeWindow()
  	if (logUploadThread) {
  		logUploadThread->wait();
  	}
@@ -26611,7 +26454,7 @@ index 049a8b8..b6610cb 100644
  	if (devicePropertiesThread && devicePropertiesThread->isRunning()) {
  		devicePropertiesThread->wait();
  		devicePropertiesThread.reset();
-@@ -1982,12 +2011,7 @@ void OBSBasic::UpdateTitleBar()
+@@ -1982,12 +2015,7 @@ void OBSBasic::UpdateTitleBar()
  	const char *profile = config_get_string(App()->GetUserConfig(), "Basic", "Profile");
  	const char *sceneCollection = config_get_string(App()->GetUserConfig(), "Basic", "SceneCollection");
  
@@ -26912,7 +26755,7 @@ index db487ff..7ef0327 100644
  	activateWindow();
  }
 diff --git a/frontend/widgets/OBSBasic_MainControls.cpp b/frontend/widgets/OBSBasic_MainControls.cpp
-index 97db563..3c6088e 100644
+index 97db563..311a665 100644
 --- a/frontend/widgets/OBSBasic_MainControls.cpp
 +++ b/frontend/widgets/OBSBasic_MainControls.cpp
 @@ -18,6 +18,8 @@
@@ -26951,6 +26794,15 @@ index 97db563..3c6088e 100644
  	const QString userConfigLocation = QString::fromStdString(userConfigPath);
  
  	QDesktopServices::openUrl(QUrl::fromLocalFile(userConfigLocation));
+@@ -531,7 +533,7 @@ void OBSBasic::on_resetUI_triggered()
+ 	ui->toggleListboxToolbars->setChecked(true);
+ 	ui->toggleContextBar->setChecked(true);
+ 	ui->toggleSourceIcons->setChecked(true);
+-	ui->toggleStatusBar->setChecked(true);
++	ui->toggleStatusBar->setChecked(false);
+ 	ui->scenes->SetGridMode(false);
+ 	ui->actionSceneListMode->setChecked(true);
+ 
 diff --git a/frontend/widgets/OBSBasic_Profiles.cpp b/frontend/widgets/OBSBasic_Profiles.cpp
 index f960323..2a9401f 100644
 --- a/frontend/widgets/OBSBasic_Profiles.cpp
@@ -27017,10 +26869,10 @@ index bd6deb5..07fae10 100644
  
 diff --git a/frontend/widgets/OBSBasic_StudioLook.cpp b/frontend/widgets/OBSBasic_StudioLook.cpp
 new file mode 100644
-index 0000000..b73ac12
+index 0000000..609625d
 --- /dev/null
 +++ b/frontend/widgets/OBSBasic_StudioLook.cpp
-@@ -0,0 +1,322 @@
+@@ -0,0 +1,269 @@
 +#include "OBSBasic.hpp"
 +
 +#include "StudioHeader.hpp"
@@ -27038,8 +26890,6 @@ index 0000000..b73ac12
 +#include <QDesktopServices>
 +#include <QMessageBox>
 +#include <QTimer>
-+#include <QToolBar>
-+#include <QToolButton>
 +#include <QUrl>
 +
 +#include <algorithm>
@@ -27051,22 +26901,6 @@ index 0000000..b73ac12
 +/* Frames per second of the preview, the stream always keeps its full rate */
 +constexpr double kPreviewFps = 30.0;
 +constexpr double kPreviewFpsBackground = 10.0;
-+
-+QToolButton *addRailButton(QToolBar *rail, const QString &icon, const QString &text)
-+{
-+	QToolButton *button = new QToolButton(rail);
-+	QIcon railIcon;
-+	railIcon.addFile("theme:Neon/rail-" + icon + ".svg", QSize(), QIcon::Normal, QIcon::Off);
-+	railIcon.addFile("theme:Neon/rail-" + icon + "-on.svg", QSize(), QIcon::Normal, QIcon::On);
-+	button->setIcon(railIcon);
-+	button->setIconSize(QSize(24, 24));
-+	button->setText(text);
-+	button->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
-+	button->setFixedSize(76, 60);
-+	button->setProperty("class", "rail-button");
-+	rail->addWidget(button);
-+	return button;
-+}
 +} // namespace
 +
 +void OBSBasic::InitStudioLook()
@@ -27117,53 +26951,11 @@ index 0000000..b73ac12
 +	connect(header, &StudioHeader::liveChanged, this,
 +		[this](bool live) { setClasses(ui->canvasEditor, live ? "on-air" : ""); });
 +
-+	QToolBar *rail = new QToolBar(QTStr("StudioHeader.Rail"), this);
-+	rail->setObjectName("studioRail");
-+	rail->setMovable(false);
-+	rail->setFloatable(false);
-+	rail->toggleViewAction()->setVisible(false);
-+	addToolBar(Qt::LeftToolBarArea, rail);
-+
-+	auto addDockButton = [&](const QString &icon, const char *text, QDockWidget *dock) {
-+		QToolButton *button = addRailButton(rail, icon, QTStr(text));
-+		QAction *action = dock->toggleViewAction();
-+		button->setCheckable(true);
-+		button->setChecked(action->isChecked());
-+		connect(action, &QAction::toggled, button, &QToolButton::setChecked);
-+		connect(button, &QToolButton::clicked, dock, [dock, button](bool checked) {
-+			dock->setVisible(checked);
-+			if (checked) {
-+				dock->raise();
-+			}
-+			button->setChecked(dock->toggleViewAction()->isChecked());
-+		});
-+	};
-+
-+	addDockButton("scenes", "Basic.Main.Scenes", ui->scenesDock);
-+	addDockButton("sources", "Basic.Main.Sources", ui->sourcesDock);
-+	addDockButton("mixer", "StudioHeader.Mixer", ui->mixerDock);
-+	addDockButton("transitions", "StudioHeader.Transitions", ui->transitionsDock);
-+	addDockButton("controls", "Basic.Main.Controls", controlsDock);
-+	addDockButton("stats", "Basic.Stats", statsDock);
-+
-+#ifdef BROWSER_AVAILABLE
-+	if (cef) {
-+		QToolButton *twitch = addRailButton(rail, "chat", "Twitch");
-+		connect(twitch, &QToolButton::clicked, this, &OBSBasic::ToggleTwitchDocks);
-+	}
-+#endif
-+
-+	QWidget *spacer = new QWidget(rail);
-+	spacer->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Expanding);
-+	rail->addWidget(spacer);
-+
-+	QToolButton *studioMode = addRailButton(rail, "studio", QTStr("StudioHeader.StudioMode"));
++	QAction *studioMode = new QAction(QTStr("Basic.TogglePreviewProgramMode"), this);
 +	studioMode->setCheckable(true);
-+	connect(studioMode, &QToolButton::clicked, this, &OBSBasic::TogglePreviewProgramMode);
-+	connect(this, &OBSBasic::PreviewProgramModeChanged, studioMode, &QToolButton::setChecked);
-+
-+	QToolButton *settings = addRailButton(rail, "settings", QTStr("StudioHeader.Settings"));
-+	connect(settings, &QToolButton::clicked, this, &OBSBasic::on_action_Settings_triggered);
++	ui->viewMenu->insertAction(saver, studioMode);
++	connect(studioMode, &QAction::triggered, this, &OBSBasic::TogglePreviewProgramMode);
++	connect(this, &OBSBasic::PreviewProgramModeChanged, studioMode, &QAction::setChecked);
 +}
 +
 +#ifdef BROWSER_AVAILABLE
@@ -27268,6 +27060,13 @@ index 0000000..b73ac12
 +void OBSBasic::ApplyStudioLayoutOnce()
 +{
 +	config_t *config = App()->GetUserConfig();
++
++	/* The header shows these numbers now, the bar can be switched on again in the view menu */
++	if (!config_get_bool(config, "BasicWindow", "StudioStatusBarHidden")) {
++		config_set_bool(config, "BasicWindow", "StudioStatusBarHidden", true);
++		ui->toggleStatusBar->setChecked(false);
++	}
++
 +	if (config_get_int(config, "BasicWindow", "StudioLayout") >= kLayoutVersion) {
 +		return;
 +	}
