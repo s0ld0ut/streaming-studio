@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: build
@@ -63,7 +63,7 @@ jobs:
       - name: Vorbereiten
         working-directory: obs
         run: |
-          cmake --preset windows-x64 -DOBS_VERSION_OVERRIDE="$env:OBS_TAG" -DENABLE_WHATSNEW=OFF -DCMAKE_COMPILE_WARNING_AS_ERROR=OFF
+          cmake --preset windows-x64 -DOBS_VERSION_OVERRIDE="$env:OBS_TAG" -DENABLE_WHATSNEW=OFF -DSTREAMING_STUDIO_BUILD="$env:GITHUB_RUN_NUMBER" -DSTREAMING_STUDIO_REPO="$env:GITHUB_REPOSITORY" -DCMAKE_COMPILE_WARNING_AS_ERROR=OFF
           if ($LASTEXITCODE) { throw "CMake fehlgeschlagen" }
 
       - name: Kompilieren
@@ -79,6 +79,10 @@ jobs:
           Get-ChildItem out -Recurse -Filter *.pdb | Remove-Item
           Copy-Item mod/paket/* out/
           Copy-Item obs/COPYING out/LIZENZ-GPLv2.txt
+          Copy-Item obs/plugins/obs-backgroundremoval/LICENSE out/LIZENZ-GPLv3-Hintergrund-entfernen.txt
+          foreach ($name in 'move-transition', 'obs-backgroundremoval') {
+            if (-not (Get-ChildItem out -Recurse -Filter "$name.dll")) { throw "$name.dll fehlt" }
+          }
           if (-not (Test-Path out/bin/64bit/StreamingStudio.exe)) { throw "StreamingStudio.exe fehlt" }
 
       - name: Starttest
@@ -88,9 +92,33 @@ jobs:
           elseif ($p.ExitCode -ne 0) { Write-Output "::warning::Starttest endete mit Code $($p.ExitCode)" }
           else { Write-Output "Starttest ok" }
 
+      - name: Update-Skript testen
+        run: |
+          $src = "$env:RUNNER_TEMP/Test Neu/bin/64bit"; $dst = "$env:RUNNER_TEMP/Test Alt/bin/64bit"
+          New-Item -ItemType Directory -Force $src, $dst | Out-Null
+          Set-Content "$src/a.txt" neu; Set-Content "$dst/a.txt" alt; Set-Content "$dst/eigene.txt" bleibt
+          Copy-Item out/data/obs-studio/update.cmd "$env:RUNNER_TEMP/update.cmd"
+          $env:SS_PID = 999999; $env:SS_NOSTART = 1
+          $env:SS_SRC = (Resolve-Path "$env:RUNNER_TEMP/Test Neu").Path; $env:SS_DST = (Resolve-Path "$env:RUNNER_TEMP/Test Alt").Path
+          cmd /d /c "$env:RUNNER_TEMP\update.cmd"
+          if ($LASTEXITCODE) { throw "Update-Skript endete mit Code $LASTEXITCODE" }
+          if ((Get-Content "$dst/a.txt") -ne 'neu' -or -not (Test-Path "$dst/eigene.txt") -or (Test-Path $env:SS_SRC)) { throw "Update-Skript arbeitet falsch" }
+
       - name: Fertiges Programm hochladen
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: Streaming-Studio-Windows
           path: out
           if-no-files-found: error
+
+      # Hier sucht das Programm nach Updates
+      - name: Als Update veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Push-Location out
+          7z a -tzip -mx=5 "$env:GITHUB_WORKSPACE/Streaming-Studio-Windows.zip" *
+          if ($LASTEXITCODE) { throw "ZIP fehlgeschlagen" }
+          Pop-Location
+          gh release create "build-$env:GITHUB_RUN_NUMBER" Streaming-Studio-Windows.zip --repo "$env:GITHUB_REPOSITORY" --target "$env:GITHUB_SHA" --title "Streaming Studio Build $env:GITHUB_RUN_NUMBER" --notes-file obs/frontend/data/NEUERUNGEN.txt --latest
+          if ($LASTEXITCODE) { throw "Veröffentlichen fehlgeschlagen" }
