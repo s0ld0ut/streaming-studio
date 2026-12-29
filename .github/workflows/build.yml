@@ -92,6 +92,27 @@ jobs:
           elseif ($p.ExitCode -ne 0) { Write-Output "::warning::Starttest endete mit Code $($p.ExitCode)" }
           else { Write-Output "Starttest ok" }
 
+      # Startet das Programm richtig. Stuerzt es ab, wird diese Version nicht veroeffentlicht.
+      - name: Echter Programmstart
+        run: |
+          $cfg = "$env:APPDATA/streaming-studio"
+          New-Item -ItemType Directory -Force "$cfg/basic" | Out-Null
+          Set-Content "$cfg/user.ini" "[General]`nFirstRun=true`nLanguage=de-DE"
+          Set-Content "$cfg/global.ini" "[General]`nLastVersion=553648131`nEnableAutoUpdates=false"
+          foreach ($run in 1, 2) {
+            $p = Start-Process out/bin/64bit/StreamingStudio.exe -ArgumentList '--multi', '--disable-missing-files-check' -WorkingDirectory out/bin/64bit -PassThru
+            Start-Sleep -Seconds 45
+            $crash = Get-ChildItem "$cfg/crashes" -Filter *.txt -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($crash) { Get-Content $crash.FullName -TotalCount 45; throw "Das Programm ist beim Start abgestürzt" }
+            $log = Get-ChildItem "$cfg/logs" -Filter *.txt -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
+            if ($log) { Get-Content $log.FullName -Tail 25 }
+            $p.Refresh()
+            if ($p.HasExited) { Write-Output "::warning::Start ${run}: Programm hat sich beendet, Code $($p.ExitCode)"; continue }
+            Write-Output "Start ${run}: Programm läuft"
+            [void]$p.CloseMainWindow()
+            if (-not $p.WaitForExit(20000)) { $p.Kill($true); $p.WaitForExit() }
+          }
+
       - name: Update-Skript testen
         run: |
           $src = "$env:RUNNER_TEMP/Test Neu/bin/64bit"; $dst = "$env:RUNNER_TEMP/Test Alt/bin/64bit"
