@@ -4945,16 +4945,17 @@ index 6115c4e..f95b8e8 100644
    END
 diff --git a/frontend/data/NEUERUNGEN.txt b/frontend/data/NEUERUNGEN.txt
 new file mode 100644
-index 0000000..74664e7
+index 0000000..49fffcd
 --- /dev/null
 +++ b/frontend/data/NEUERUNGEN.txt
-@@ -0,0 +1,6 @@
+@@ -0,0 +1,7 @@
 +Neu in dieser Version:
 +- Komplett neuer Aufbau mit eigener Kopfleiste, Seitenleiste und Szenen als Kacheln
 +- Neues Icon, neue Symbole und neue Farben
 +- Live- und Aufnahmezeit stehen immer oben im Fenster
 +- Twitch-Docks lassen sich mit einem Klick ein- und ausblenden
 +- Möglicher Absturz beim Start mit offenen Browser-Docks behoben
++- Absturz beim Start unter Windows behoben
 diff --git a/frontend/data/license/Inter-OFL.txt b/frontend/data/license/Inter-OFL.txt
 new file mode 100644
 index 0000000..9b2ca37
@@ -25412,10 +25413,10 @@ index d2a2c3a..57528ef 100644
  
 diff --git a/frontend/widgets/StudioHeader.cpp b/frontend/widgets/StudioHeader.cpp
 new file mode 100644
-index 0000000..e33d111
+index 0000000..857bc60
 --- /dev/null
 +++ b/frontend/widgets/StudioHeader.cpp
-@@ -0,0 +1,196 @@
+@@ -0,0 +1,206 @@
 +#include "StudioHeader.hpp"
 +
 +#include <OBSApp.hpp>
@@ -25463,9 +25464,6 @@ index 0000000..e33d111
 +	wordmark = new QLabel("Streaming <span style=\"color:#19D3F3\">Studio</span>", this);
 +	wordmark->setObjectName("studioWordmark");
 +
-+	menuBar->setParent(this);
-+	menuBar->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
-+
 +	status = new QLabel(this);
 +	status->setObjectName("studioStatus");
 +	status->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
@@ -25474,6 +25472,14 @@ index 0000000..e33d111
 +	recordButton->setObjectName("studioRecord");
 +	streamButton = new QPushButton(this);
 +	streamButton->setObjectName("studioLive");
++
++	timer = new QTimer(this);
++	timer->setInterval(1000);
++	connect(timer, &QTimer::timeout, this, &StudioHeader::refresh);
++
++	/* Creates the native window on Windows, which sends a resize event right away */
++	menuBar->setParent(this);
++	menuBar->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
 +
 +	QHBoxLayout *layout = new QHBoxLayout(this);
 +	layout->setContentsMargins(12, 0, 12, kLineHeight);
@@ -25485,10 +25491,6 @@ index 0000000..e33d111
 +	layout->addWidget(status);
 +	layout->addWidget(recordButton);
 +	layout->addWidget(streamButton);
-+
-+	timer = new QTimer(this);
-+	timer->setInterval(1000);
-+	connect(timer, &QTimer::timeout, this, &StudioHeader::refresh);
 +
 +	streamStopped();
 +	recordStopped();
@@ -25526,8 +25528,17 @@ index 0000000..e33d111
 +void StudioHeader::resizeEvent(QResizeEvent *event)
 +{
 +	QWidget::resizeEvent(event);
-+	wordmark->setVisible(width() >= 1240);
-+	status->setVisible(live || recording || width() >= 1040);
++	updateVisibility();
++}
++
++void StudioHeader::updateVisibility()
++{
++	if (wordmark) {
++		wordmark->setVisible(width() >= 1240);
++	}
++	if (status) {
++		status->setVisible(live || recording || width() >= 1040);
++	}
 +}
 +
 +void StudioHeader::refresh()
@@ -25546,7 +25557,7 @@ index 0000000..e33d111
 +{
 +	live = enabled;
 +	setClasses(status, live ? "on-air" : recording ? "recording" : "");
-+	status->setVisible(live || recording || width() >= 1040);
++	updateVisibility();
 +	live || recording ? timer->start() : timer->stop();
 +	refresh();
 +	update();
@@ -25614,10 +25625,10 @@ index 0000000..e33d111
 +}
 diff --git a/frontend/widgets/StudioHeader.hpp b/frontend/widgets/StudioHeader.hpp
 new file mode 100644
-index 0000000..9fab806
+index 0000000..2816c7d
 --- /dev/null
 +++ b/frontend/widgets/StudioHeader.hpp
-@@ -0,0 +1,50 @@
+@@ -0,0 +1,51 @@
 +#pragma once
 +
 +#include <QElapsedTimer>
@@ -25633,15 +25644,16 @@ index 0000000..9fab806
 +class StudioHeader : public QWidget {
 +	Q_OBJECT
 +
-+	QLabel *wordmark;
-+	QLabel *status;
-+	QTimer *timer;
++	QLabel *wordmark = nullptr;
++	QLabel *status = nullptr;
++	QTimer *timer = nullptr;
 +	QElapsedTimer streamTime;
 +	QElapsedTimer recordTime;
 +	bool live = false;
 +	bool recording = false;
 +
 +	void refresh();
++	void updateVisibility();
 +	void setLive(bool enabled);
 +	void setRecording(bool enabled);
 +
@@ -25650,8 +25662,8 @@ index 0000000..9fab806
 +	void resizeEvent(QResizeEvent *event) override;
 +
 +public:
-+	QPushButton *streamButton;
-+	QPushButton *recordButton;
++	QPushButton *streamButton = nullptr;
++	QPushButton *recordButton = nullptr;
 +
 +	StudioHeader(QMenuBar *menuBar, QWidget *parent);
 +
