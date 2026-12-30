@@ -5037,18 +5037,15 @@ index 2af0c10..4db91ab 100644
  	void setLevels(const float magnitude[MAX_AUDIO_CHANNELS], const float peak[MAX_AUDIO_CHANNELS],
 diff --git a/frontend/data/NEUERUNGEN.txt b/frontend/data/NEUERUNGEN.txt
 new file mode 100644
-index 0000000..6e410bc
+index 0000000..1a7df0c
 --- /dev/null
 +++ b/frontend/data/NEUERUNGEN.txt
-@@ -0,0 +1,8 @@
+@@ -0,0 +1,5 @@
 +Neu in dieser Version:
-+- Behoben: Den Sound des eigenen Stingers hörst du jetzt auch selbst, abschaltbar in seinen Eigenschaften
++- Eigener Stinger: 9 Sounds zur Auswahl, mit Knopf zum Anhören
++- Behoben: Docks verschoben sich bei jedem Neustart ein Stück
++- Behoben: Den Sound des Stingers hörst du jetzt auch selbst
 +- Behoben: Animierte Texte blieben unsichtbar, solange keine Schrift ausgewählt war
-+
-+Seit Build 9 dabei:
-+- Eigene Stinger, animierte Texte und animiertes Logo
-+- Beste Einstellungen: testet Leitung und PC und stellt den Stream passend ein
-+- Updates zeigen ein Fenster mit Fortschritt, Beenden hängt nicht mehr
 diff --git a/frontend/data/license/Inter-OFL.txt b/frontend/data/license/Inter-OFL.txt
 new file mode 100644
 index 0000000..9b2ca37
@@ -27447,7 +27444,7 @@ index 1cb1ef0..5bff46c 100644
  	}
  
 diff --git a/frontend/widgets/OBSBasic.cpp b/frontend/widgets/OBSBasic.cpp
-index 049a8b8..d7f2d8b 100644
+index 049a8b8..fd57999 100644
 --- a/frontend/widgets/OBSBasic.cpp
 +++ b/frontend/widgets/OBSBasic.cpp
 @@ -18,6 +18,9 @@
@@ -27502,7 +27499,16 @@ index 049a8b8..d7f2d8b 100644
  	const char *dockStateStr = config_get_string(App()->GetUserConfig(), "BasicWindow", "DockState");
  
  	if (!dockStateStr) {
-@@ -1145,6 +1156,7 @@ void OBSBasic::OBSInit()
+@@ -1123,6 +1134,8 @@ void OBSBasic::OBSInit()
+ 		QByteArray dockState = QByteArray::fromBase64(QByteArray(dockStateStr));
+ 		if (!restoreState(dockState)) {
+ 			on_resetDocks_triggered(true);
++		} else {
++			RestoreDocksWhenLoaded(dockState);
+ 		}
+ 	}
+ 
+@@ -1145,6 +1158,7 @@ void OBSBasic::OBSInit()
  	bool sideDocks = config_get_bool(App()->GetUserConfig(), "BasicWindow", "SideDocks");
  	ui->sideDocks->setChecked(sideDocks);
  	setDockCornersVertical(sideDocks);
@@ -27510,7 +27516,7 @@ index 049a8b8..d7f2d8b 100644
  
  	SystemTray(true);
  
-@@ -1176,6 +1188,13 @@ void OBSBasic::OBSInit()
+@@ -1176,6 +1190,13 @@ void OBSBasic::OBSInit()
  #endif
  	TimedCheckForUpdates();
  
@@ -27524,7 +27530,7 @@ index 049a8b8..d7f2d8b 100644
  	emit userSettingChanged("BasicWindow", "VerticalVolumeControl");
  
  	if (config_get_bool(activeConfiguration, "General", "OpenStatsOnStartup")) {
-@@ -1220,14 +1239,23 @@ void OBSBasic::OBSInit()
+@@ -1220,14 +1241,23 @@ void OBSBasic::OBSInit()
  #endif
  
  #if defined(_WIN32) || defined(__APPLE__)
@@ -27549,7 +27555,7 @@ index 049a8b8..d7f2d8b 100644
  #ifndef WHATSNEW_ENABLED
  	delete ui->actionShowWhatsNew;
  	ui->actionShowWhatsNew = nullptr;
-@@ -1833,6 +1861,7 @@ void OBSBasic::closeWindow()
+@@ -1833,6 +1863,7 @@ void OBSBasic::closeWindow()
  	blog(LOG_INFO, SHUTDOWN_SEPARATOR);
  
  	isClosing_ = true;
@@ -27557,7 +27563,7 @@ index 049a8b8..d7f2d8b 100644
  
  	/* While closing, a resize event to OBSQTDisplay could be triggered.
  	 * The graphics thread on macOS dispatches a lambda function to be
-@@ -1861,6 +1890,8 @@ void OBSBasic::closeWindow()
+@@ -1861,6 +1892,8 @@ void OBSBasic::closeWindow()
  	if (logUploadThread) {
  		logUploadThread->wait();
  	}
@@ -27566,7 +27572,7 @@ index 049a8b8..d7f2d8b 100644
  	if (devicePropertiesThread && devicePropertiesThread->isRunning()) {
  		devicePropertiesThread->wait();
  		devicePropertiesThread.reset();
-@@ -1982,12 +2013,7 @@ void OBSBasic::UpdateTitleBar()
+@@ -1982,12 +2015,7 @@ void OBSBasic::UpdateTitleBar()
  	const char *profile = config_get_string(App()->GetUserConfig(), "Basic", "Profile");
  	const char *sceneCollection = config_get_string(App()->GetUserConfig(), "Basic", "SceneCollection");
  
@@ -27581,7 +27587,7 @@ index 049a8b8..d7f2d8b 100644
  		name << " (" << Str("TitleBar.SafeMode") << ")";
  	}
 diff --git a/frontend/widgets/OBSBasic.hpp b/frontend/widgets/OBSBasic.hpp
-index 571de9f..d92da61 100644
+index 571de9f..c1f4c6b 100644
 --- a/frontend/widgets/OBSBasic.hpp
 +++ b/frontend/widgets/OBSBasic.hpp
 @@ -185,6 +185,8 @@ static inline void ClearProcessPriority()
@@ -27610,7 +27616,7 @@ index 571de9f..d92da61 100644
  
  	/* -------------------------------------
  	 * MARK: - OBSBasic_Clipboard
-@@ -1618,6 +1625,19 @@ private:
+@@ -1618,6 +1625,20 @@ private:
  	QScopedPointer<QThread> introCheckThread;
  
  	void TimedCheckForUpdates();
@@ -27623,6 +27629,7 @@ index 571de9f..d92da61 100644
 +	void UpdateStudioSaver();
 +	void OfferHardwareEncoder();
 +	static void StartShutdownGuard();
++	void RestoreDocksWhenLoaded(const QByteArray &state);
 +	void InitStudioHelp();
 +	void ShowStudioNews();
 +	void ArrangeStudioDocks();
@@ -27984,10 +27991,10 @@ index bd6deb5..07fae10 100644
  
 diff --git a/frontend/widgets/OBSBasic_StudioLook.cpp b/frontend/widgets/OBSBasic_StudioLook.cpp
 new file mode 100644
-index 0000000..834a225
+index 0000000..c45030b
 --- /dev/null
 +++ b/frontend/widgets/OBSBasic_StudioLook.cpp
-@@ -0,0 +1,372 @@
+@@ -0,0 +1,386 @@
 +#include "OBSBasic.hpp"
 +
 +#include "StudioHeader.hpp"
@@ -28359,6 +28366,20 @@ index 0000000..834a225
 +		std::_Exit(0);
 +#endif
 +	}).detach();
++}
++
++/* While starting, the docks have no content yet. The mixer, scenes and browser pages then need more room and push the
++ * other docks aside. That was saved when closing, so everything moved a bit further with every start. */
++void OBSBasic::RestoreDocksWhenLoaded(const QByteArray &state)
++{
++	for (const int delay : {0, 700}) {
++		QTimer::singleShot(delay, this, [this, state]() {
++			/* A dock that is being moved right now must not be snatched away */
++			if (!isClosing() && QApplication::mouseButtons() == Qt::NoButton) {
++				restoreState(state);
++			}
++		});
++	}
 +}
 diff --git a/frontend/widgets/OBSBasic_SysTray.cpp b/frontend/widgets/OBSBasic_SysTray.cpp
 index d2a2c3a..57528ef 100644
@@ -66575,10 +66596,10 @@ index 0000000..fa74d6a
 +END
 diff --git a/plugins/studio-motion/data/locale/de-DE.ini b/plugins/studio-motion/data/locale/de-DE.ini
 new file mode 100644
-index 0000000..5720eec
+index 0000000..53e19bd
 --- /dev/null
 +++ b/plugins/studio-motion/data/locale/de-DE.ini
-@@ -0,0 +1,45 @@
+@@ -0,0 +1,57 @@
 +AnimatedText="Animierter Text"
 +AnimatedLogo="Animiertes Logo"
 +Stinger="Eigener Stinger"
@@ -66624,12 +66645,24 @@ index 0000000..5720eec
 +Stinger.Length="Dauer"
 +Stinger.Volume="Lautstärke des Sounds"
 +Stinger.Monitor="Sound auch selbst hören (Mithören)"
++Stinger.Sound="Sound"
++Stinger.Sound.Whoosh="Wusch mit Bass"
++Stinger.Sound.Swoosh="Leichter Windzug"
++Stinger.Sound.Impact="Wuchtiger Einschlag"
++Stinger.Sound.Riser="Spannung mit Knall"
++Stinger.Sound.Laser="Laser"
++Stinger.Sound.Glitch="Glitch"
++Stinger.Sound.Electric="Stromschlag"
++Stinger.Sound.Magic="Magisches Glitzern"
++Stinger.Sound.Arcade="Arcade (8-Bit)"
++Stinger.Sound.None="Kein Sound"
++Stinger.Sound.Test="Sound anhören"
 diff --git a/plugins/studio-motion/data/locale/en-US.ini b/plugins/studio-motion/data/locale/en-US.ini
 new file mode 100644
-index 0000000..1ee7505
+index 0000000..390fa96
 --- /dev/null
 +++ b/plugins/studio-motion/data/locale/en-US.ini
-@@ -0,0 +1,45 @@
+@@ -0,0 +1,57 @@
 +AnimatedText="Animated Text"
 +AnimatedLogo="Animated Logo"
 +Stinger="Custom Stinger"
@@ -66675,6 +66708,18 @@ index 0000000..1ee7505
 +Stinger.Length="Duration"
 +Stinger.Volume="Sound volume"
 +Stinger.Monitor="Hear the sound yourself (monitoring)"
++Stinger.Sound="Sound"
++Stinger.Sound.Whoosh="Whoosh with bass"
++Stinger.Sound.Swoosh="Light swoosh"
++Stinger.Sound.Impact="Heavy impact"
++Stinger.Sound.Riser="Riser with hit"
++Stinger.Sound.Laser="Laser"
++Stinger.Sound.Glitch="Glitch"
++Stinger.Sound.Electric="Electric shock"
++Stinger.Sound.Magic="Magic sparkle"
++Stinger.Sound.Arcade="Arcade (8-bit)"
++Stinger.Sound.None="No sound"
++Stinger.Sound.Test="Listen to the sound"
 diff --git a/plugins/studio-motion/data/logo.png b/plugins/studio-motion/data/logo.png
 new file mode 100644
 index 0000000000000000000000000000000000000000..0731da35ca8d07c7cbd313943d679f72678bea4f
@@ -73468,10 +73513,10 @@ index 0000000..c6cb384
 +}
 diff --git a/plugins/studio-motion/logo-stinger.c b/plugins/studio-motion/logo-stinger.c
 new file mode 100644
-index 0000000..bc18339
+index 0000000..ce226ca
 --- /dev/null
 +++ b/plugins/studio-motion/logo-stinger.c
-@@ -0,0 +1,443 @@
+@@ -0,0 +1,663 @@
 +#include <obs-module.h>
 +#include <graphics/image-file.h>
 +#include <util/platform.h>
@@ -73506,51 +73551,217 @@ index 0000000..bc18339
 +	uint32_t sent;
 +	uint64_t sound_start;
 +	bool playing;
++	bool testing;
++	bool monitor;
 +};
 +
 +/* ------------------------------------------------------------------------- */
-+/* sound: a whoosh for each half and a deep hit when the logo lands          */
++/* sounds: all of them are calculated, their high points follow the movement of the picture              */
 +
-+static void create_sound(struct stinger *s, float volume)
++enum stinger_sound {
++	SOUND_WHOOSH,
++	SOUND_SWOOSH,
++	SOUND_IMPACT,
++	SOUND_RISER,
++	SOUND_LASER,
++	SOUND_GLITCH,
++	SOUND_ELECTRIC,
++	SOUND_MAGIC,
++	SOUND_ARCADE,
++	SOUND_NONE,
++};
++
++/* Share of the transition at which the logo lands and the new scene opens */
++#define LAND_AT 0.34f
++#define OPEN_AT 0.7f
++
++struct synth {
++	uint32_t seed;
++	float low;
++	float band;
++	float phase;
++	float phase2;
++	float hold;
++};
++
++static float white_noise(struct synth *y)
++{
++	y->seed = y->seed * 1664525u + 1013904223u;
++	return (float)(int32_t)y->seed / 2147483648.0f;
++}
++
++/* Band pass filter, for wind and movement */
++static float filtered_noise(struct synth *y, float freq)
++{
++	const float f = 2.0f * sinf(MATH_PI * fminf(freq, 7000.0f) / (float)SOUND_RATE);
++	y->low += f * y->band;
++	const float high = white_noise(y) - y->low - 0.7f * y->band;
++	y->band += f * high;
++	return y->band;
++}
++
++static float bump(float t, float at, float width)
++{
++	const float x = (t - at) / width;
++	return expf(-x * x);
++}
++
++static float advance(float *phase, float freq)
++{
++	*phase += freq / (float)SOUND_RATE;
++	*phase -= floorf(*phase);
++	return *phase;
++}
++
++static float sine(float phase)
++{
++	return sinf(phase * 2.0f * MATH_PI);
++}
++
++/* Sharp start, then fades away. Zero before it begins. */
++static float hit(float since, float decay)
++{
++	return since < 0.0f ? 0.0f : fminf(1.0f, since * 300.0f) * expf(-since * decay);
++}
++
++static float deep_hit(struct synth *y, float since, float decay)
++{
++	if (since < 0.0f)
++		return 0.0f;
++	return sine(advance(&y->phase, 42.0f + 95.0f * expf(-since * 18.0f))) * hit(since, decay);
++}
++
++static float bell(float freq, float since, float decay)
++{
++	if (since < 0.0f)
++		return 0.0f;
++	return (sine(freq * since) + 0.45f * sine(freq * 2.76f * since) * expf(-since * 6.0f)) * hit(since, decay);
++}
++
++/* t runs from 0 to 1, length is the duration in seconds */
++static float sound_sample(struct synth *y, int kind, float t, float length)
++{
++	const float landed = (t - LAND_AT) * length;
++	const float opened = (t - OPEN_AT) * length;
++	const float first = bump(t, 0.27f, 0.11f);
++	const float second = bump(t, 0.74f, 0.11f);
++
++	switch (kind) {
++	case SOUND_SWOOSH:
++		return filtered_noise(y, 900.0f + 5200.0f * (first * (0.4f + t) + second * (1.4f - t))) *
++		       (first + second * 0.8f);
++
++	case SOUND_IMPACT: {
++		/* Sucks the air in before a heavy hit */
++		const float before = landed < 0.0f ? powf(t / LAND_AT, 4.0f) : 0.0f;
++		const float air = filtered_noise(y, 500.0f + 2500.0f * before + 1500.0f * hit(landed, 7.0f));
++		return air * (before * 0.8f + hit(landed, 7.0f) * 1.2f) + deep_hit(y, landed, 3.2f) * 1.5f;
++	}
++
++	case SOUND_RISER: {
++		const float rise = fminf(1.0f, t / LAND_AT);
++		const float tone = advance(&y->phase2, 110.0f * powf(2.0f, rise * 2.5f)) * 2.0f - 1.0f;
++		const float build = landed < 0.0f ? rise * rise : 0.0f;
++		return tone * build * 0.4f + filtered_noise(y, 400.0f + 5000.0f * rise) * (build * 0.7f + second * 0.5f) +
++		       deep_hit(y, landed, 5.0f) * 1.1f;
++	}
++
++	case SOUND_LASER: {
++		const float shot = landed + 0.12f;
++		const float since = opened >= 0.0f ? opened : shot;
++		if (since < 0.0f)
++			return 0.0f;
++		const float phase = advance(&y->phase, 180.0f + 2900.0f * expf(-since * 13.0f));
++		return (sine(phase) * 0.7f + (phase < 0.5f ? 0.3f : -0.3f)) * hit(since, 7.0f) *
++		       (opened >= 0.0f ? 0.7f : 1.0f);
++	}
++
++	case SOUND_GLITCH: {
++		/* Short pieces of noise and tones, cut off hard */
++		const int slot = (int)(t * length * 24.0f);
++		const float pick = fabsf(sinf((float)slot * 127.1f)) * 10.0f;
++		const float kind_of = pick - floorf(pick);
++		const float active = bump(t, 0.3f, 0.14f) + bump(t, 0.74f, 0.1f);
++		if (active < 0.25f || kind_of < 0.25f)
++			return 0.0f;
++		if (kind_of < 0.6f)
++			return (advance(&y->phase, 90.0f + kind_of * 2600.0f) < 0.5f ? 0.55f : -0.55f);
++		if (advance(&y->phase2, 1500.0f + 9000.0f * (kind_of - 0.6f)) < 0.2f)
++			y->hold = white_noise(y);
++		return y->hold * 0.8f;
++	}
++
++	case SOUND_ELECTRIC: {
++		const float power = bump(t, LAND_AT, 0.13f) + bump(t, 0.76f, 0.08f) * 0.8f;
++		const float hum = advance(&y->phase, 100.0f) * 2.0f - 1.0f;
++		const float buzz = hum * hum * hum;
++		if (fabsf(white_noise(y)) > 0.99995f - power * 0.0016f)
++			y->hold = 1.0f;
++		y->hold *= 0.994f;
++		return tanhf((buzz * 0.5f + filtered_noise(y, 3800.0f) * y->hold * 2.2f) * 2.5f) * power;
++	}
++
++	case SOUND_MAGIC: {
++		static const float notes[] = {1046.5f, 1318.5f, 1568.0f, 2093.0f, 2637.0f};
++		float out = filtered_noise(y, 5200.0f) * first * 0.12f;
++		for (int i = 0; i < 5; i++) {
++			out += bell(notes[i], landed + 0.24f - (float)i * 0.06f, 4.5f) * 0.4f;
++			out += bell(notes[4 - i] * 1.5f, opened - (float)i * 0.045f, 9.0f) * 0.15f;
++		}
++		return out;
++	}
++
++	case SOUND_ARCADE: {
++		static const float notes[] = {523.3f, 659.3f, 784.0f, 1046.5f};
++		const float since = landed + 0.21f;
++		if (since < 0.0f)
++			return 0.0f;
++		int note = (int)(since / 0.07f);
++		if (note > 3)
++			note = 3;
++		const float freq = opened >= 0.0f ? (opened < 0.07f ? 987.8f : 1318.5f) : notes[note];
++		const float loud = opened >= 0.0f ? hit(opened, 8.0f)
++						  : (note < 3 ? 1.0f : hit(since - 0.21f + 0.01f, 6.0f));
++		return (advance(&y->phase, freq) < 0.25f ? 0.6f : -0.6f) * loud;
++	}
++
++	default:
++		return filtered_noise(y, 350.0f + 3200.0f * (first * (0.4f + t) + second * (1.4f - t))) *
++			       (first + second * 0.8f) * 0.55f +
++		       deep_hit(y, landed, 6.0f) * 0.6f;
++	}
++}
++
++static void create_sound(struct stinger *s, int kind, float volume)
 +{
 +	bfree(s->samples);
 +	s->samples = NULL;
 +	s->frames = 0;
-+	if (volume <= 0.0f)
++	if (volume <= 0.0f || kind == SOUND_NONE)
 +		return;
 +
 +	const uint32_t frames = (uint32_t)((uint64_t)SOUND_RATE * s->duration / 1000);
 +	s->samples = bmalloc(sizeof(float) * frames);
 +	s->frames = frames;
 +
-+	uint32_t noise = 22222;
-+	float low = 0.0f;
-+	float band = 0.0f;
-+	float phase = 0.0f;
++	struct synth synth = {.seed = 22222};
++	float peak = 0.0f;
++	double energy = 0.0;
 +	for (uint32_t i = 0; i < frames; i++) {
 +		const float t = (float)i / (float)frames;
-+		noise = noise * 1664525u + 1013904223u;
-+		const float white = (float)(int32_t)noise / 2147483648.0f;
-+
-+		const float first = expf(-powf((t - 0.27f) / 0.11f, 2.0f));
-+		const float second = expf(-powf((t - 0.74f) / 0.11f, 2.0f));
-+
-+		/* State variable filter, its frequency follows the movement */
-+		const float freq = 350.0f + 3200.0f * (first * (0.4f + t) + second * (1.4f - t));
-+		const float f = 2.0f * sinf(MATH_PI * freq / (float)SOUND_RATE);
-+		low += f * band;
-+		const float high = white - low - 0.7f * band;
-+		band += f * high;
-+		float out = band * (first + second * 0.8f) * 0.55f;
-+
-+		if (t > 0.34f) {
-+			const float since = (t - 0.34f) * (float)s->duration / 1000.0f;
-+			phase += 2.0f * MATH_PI * (45.0f + 90.0f * expf(-since * 18.0f)) / (float)SOUND_RATE;
-+			out += sinf(phase) * expf(-since * 6.0f) * fminf(1.0f, since * 200.0f) * 0.6f;
-+		}
-+
 +		const float edge = fminf(1.0f, fminf(t, 1.0f - t) * 40.0f);
-+		s->samples[i] = fmaxf(-1.0f, fminf(1.0f, out * edge)) * volume;
++		const float out = sound_sample(&synth, kind, t, (float)s->duration / 1000.0f) * edge;
++		s->samples[i] = out;
++		peak = fmaxf(peak, fabsf(out));
++		energy += (double)out * out;
++	}
++
++	/* All sounds are about equally loud and none of them is distorted */
++	const float average = sqrtf((float)(energy / frames));
++	if (peak > 0.0f && average > 0.0f) {
++		const float gain = fminf(0.85f / peak, 0.16f / average) * volume;
++		for (uint32_t i = 0; i < frames; i++)
++			s->samples[i] *= gain;
 +	}
 +}
 +
@@ -73617,16 +73828,18 @@ index 0000000..bc18339
 +	obs_leave_graphics();
 +
 +	pthread_mutex_lock(&s->sound_mutex);
-+	create_sound(s, (float)obs_data_get_int(settings, "volume") / 100.0f);
++	create_sound(s, (int)obs_data_get_int(settings, "sound"), (float)obs_data_get_int(settings, "volume") / 100.0f);
 +	pthread_mutex_unlock(&s->sound_mutex);
-+	obs_source_set_monitoring_enabled(s->sound, obs_data_get_bool(settings, "monitor"));
++	s->monitor = obs_data_get_bool(settings, "monitor");
++	if (!s->testing)
++		obs_source_set_monitoring_enabled(s->sound, s->monitor);
 +	obs_transition_enable_fixed(s->source, true, s->duration);
 +}
 +
 +static void stinger_destroy(void *data)
 +{
 +	struct stinger *s = data;
-+	if (s->playing)
++	if (s->playing || s->testing)
 +		obs_source_dec_active(s->sound);
 +	obs_source_release(s->sound);
 +	obs_enter_graphics();
@@ -73776,7 +73989,7 @@ index 0000000..bc18339
 +	if (due > s->frames)
 +		due = s->frames;
 +
-+	if (s->playing && s->samples && due > s->sent) {
++	if ((s->playing || s->testing) && s->samples && due > s->sent) {
 +		struct obs_source_audio sound = {
 +			.data[0] = (const uint8_t *)(s->samples + s->sent),
 +			.frames = due - s->sent,
@@ -73791,10 +74004,46 @@ index 0000000..bc18339
 +	pthread_mutex_unlock(&s->sound_mutex);
 +}
 +
++static void stop_test(struct stinger *s)
++{
++	if (!s->testing)
++		return;
++	s->testing = false;
++	obs_source_dec_active(s->sound);
++	obs_source_set_monitoring_enabled(s->sound, s->monitor);
++}
++
++static void restart_sound(struct stinger *s)
++{
++	pthread_mutex_lock(&s->sound_mutex);
++	s->sent = 0;
++	s->sound_start = os_gettime_ns();
++	pthread_mutex_unlock(&s->sound_mutex);
++}
++
++/* Plays only the sound and only for the user, it does not get into the stream as part of the transition */
++static bool test_clicked(obs_properties_t *props, obs_property_t *property, void *data)
++{
++	UNUSED_PARAMETER(props);
++	UNUSED_PARAMETER(property);
++	struct stinger *s = data;
++	if (!s || s->playing || !s->frames)
++		return false;
++
++	restart_sound(s);
++	if (!s->testing) {
++		obs_source_set_monitoring_enabled(s->sound, true);
++		obs_source_inc_active(s->sound);
++		s->testing = true;
++	}
++	return false;
++}
++
 +static void stinger_start(void *data)
 +{
 +	struct stinger *s = data;
 +
++	stop_test(s);
 +	if (!s->frames)
 +		return;
 +	if (!s->playing) {
@@ -73803,11 +74052,8 @@ index 0000000..bc18339
 +		obs_source_inc_active(s->sound);
 +	}
 +
-+	pthread_mutex_lock(&s->sound_mutex);
++	restart_sound(s);
 +	s->playing = true;
-+	s->sent = 0;
-+	s->sound_start = os_gettime_ns();
-+	pthread_mutex_unlock(&s->sound_mutex);
 +	send_sound(s);
 +}
 +
@@ -73815,8 +74061,13 @@ index 0000000..bc18339
 +{
 +	UNUSED_PARAMETER(seconds);
 +	struct stinger *s = data;
-+	if (s->playing)
++	if (s->playing || s->testing)
 +		send_sound(s);
++
++	/* The last piece needs a moment until it has been heard */
++	if (s->testing && s->sent >= s->frames &&
++	    os_gettime_ns() - s->sound_start > (uint64_t)s->duration * 1000000ULL + 500000000ULL)
++		stop_test(s);
 +}
 +
 +static void stinger_stop(void *data)
@@ -73864,6 +74115,7 @@ index 0000000..bc18339
 +	obs_data_set_default_int(settings, "style", 0);
 +	obs_data_set_default_int(settings, "logo_size", 50);
 +	obs_data_set_default_int(settings, "length", 1300);
++	obs_data_set_default_int(settings, "sound", SOUND_WHOOSH);
 +	obs_data_set_default_int(settings, "volume", 60);
 +	obs_data_set_default_bool(settings, "monitor", true);
 +	obs_data_set_default_int(settings, "color_a", 0xFFF2D61B);
@@ -73890,6 +74142,19 @@ index 0000000..bc18339
 +	obs_property_t *length =
 +		obs_properties_add_int_slider(props, "length", obs_module_text("Stinger.Length"), 600, 3000, 50);
 +	obs_property_int_set_suffix(length, " ms");
++	obs_property_t *sound = obs_properties_add_list(props, "sound", obs_module_text("Stinger.Sound"),
++							OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_INT);
++	obs_property_list_add_int(sound, obs_module_text("Stinger.Sound.Whoosh"), SOUND_WHOOSH);
++	obs_property_list_add_int(sound, obs_module_text("Stinger.Sound.Swoosh"), SOUND_SWOOSH);
++	obs_property_list_add_int(sound, obs_module_text("Stinger.Sound.Impact"), SOUND_IMPACT);
++	obs_property_list_add_int(sound, obs_module_text("Stinger.Sound.Riser"), SOUND_RISER);
++	obs_property_list_add_int(sound, obs_module_text("Stinger.Sound.Laser"), SOUND_LASER);
++	obs_property_list_add_int(sound, obs_module_text("Stinger.Sound.Glitch"), SOUND_GLITCH);
++	obs_property_list_add_int(sound, obs_module_text("Stinger.Sound.Electric"), SOUND_ELECTRIC);
++	obs_property_list_add_int(sound, obs_module_text("Stinger.Sound.Magic"), SOUND_MAGIC);
++	obs_property_list_add_int(sound, obs_module_text("Stinger.Sound.Arcade"), SOUND_ARCADE);
++	obs_property_list_add_int(sound, obs_module_text("Stinger.Sound.None"), SOUND_NONE);
++	obs_properties_add_button(props, "test_sound", obs_module_text("Stinger.Sound.Test"), test_clicked);
 +	obs_property_t *volume =
 +		obs_properties_add_int_slider(props, "volume", obs_module_text("Stinger.Volume"), 0, 100, 1);
 +	obs_property_int_set_suffix(volume, " %");
