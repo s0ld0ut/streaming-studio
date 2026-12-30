@@ -76372,10 +76372,10 @@ HcmV?d00001
 
 diff --git a/studio/installer.nsi b/studio/installer.nsi
 new file mode 100644
-index 0000000..c66615d
+index 0000000..75ea9ae
 --- /dev/null
 +++ b/studio/installer.nsi
-@@ -0,0 +1,165 @@
+@@ -0,0 +1,166 @@
 +﻿; Installer of STREAMCORE STUDIO
 +; makensis -DSOURCE=<folder> -DOUTPUT=<file> -DBUILD=<number> installer.nsi
 +Unicode true
@@ -76527,6 +76527,7 @@ index 0000000..c66615d
 +
 +  ; Only removes what belongs to the program, in case it was installed next to other files
 +  RMDir /r "$INSTDIR\bin"
++  RMDir /r "$INSTDIR\core"
 +  RMDir /r "$INSTDIR\data"
 +  RMDir /r "$INSTDIR\obs-plugins"
 +  Delete "$INSTDIR\LIZENZ-*.txt"
@@ -76610,7 +76611,7 @@ index 0000000..631991e
 +IDI_ICON1 ICON "../../frontend/cmake/windows/obs-studio.ico"
 diff --git a/studio/package.ps1 b/studio/package.ps1
 new file mode 100644
-index 0000000..1a015c1
+index 0000000..b05c2a5
 --- /dev/null
 +++ b/studio/package.ps1
 @@ -0,0 +1,56 @@
@@ -76637,7 +76638,7 @@ index 0000000..1a015c1
 +    Sort-Object { [version]$_.Parent.Parent.Name } | Select-Object -Last 1
 +if (-not $crt) { throw 'Visual-C++-Laufzeit nicht gefunden' }
 +Write-Output "Laufzeit: $($crt.FullName)"
-+foreach ($folder in 'bin/64bit', 'obs-plugins/64bit') { Copy-Item "$($crt.FullName)\*.dll" "$Source/$folder" }
++Copy-Item "$($crt.FullName)\*.dll" "$Source/bin/64bit"
 +
 +foreach ($file in 'bin/64bit/StreamCoreStudio.exe', 'bin/64bit/StreamingStudio.exe', 'bin/64bit/msvcp140.dll', 'data/obs-studio/update.cmd') {
 +    if (-not (Test-Path "$Source/$file")) { throw "$file fehlt" }
@@ -76672,10 +76673,10 @@ index 0000000..1a015c1
 +Get-ChildItem $Dist | Format-Table Name, Length
 diff --git a/studio/test.ps1 b/studio/test.ps1
 new file mode 100644
-index 0000000..7256bb0
+index 0000000..e062b09
 --- /dev/null
 +++ b/studio/test.ps1
-@@ -0,0 +1,63 @@
+@@ -0,0 +1,65 @@
 +# Tries out the finished files the way a user would. A version that fails here is not published.
 +param([Parameter(Mandatory)][string]$Source, [Parameter(Mandatory)][string]$Dist)
 +$ErrorActionPreference = 'Stop'
@@ -76697,7 +76698,7 @@ index 0000000..7256bb0
 +if ($p.ExitCode) { throw "Installer endete mit Code $($p.ExitCode)" }
 +$target = "$env:LOCALAPPDATA\Programs\STREAMCORE STUDIO"
 +$bin = "$target\bin\64bit"
-+foreach ($file in "$bin\StreamCoreStudio.exe", "$target\Uninstall.exe", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\STREAMCORE STUDIO.lnk") {
++foreach ($file in "$bin\StreamCoreStudio.exe", "$target\core\studio-motion\studio-motion.dll", "$target\Uninstall.exe", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\STREAMCORE STUDIO.lnk") {
 +    if (-not (Test-Path $file)) { throw "$file fehlt nach der Installation" }
 +}
 +
@@ -76736,6 +76737,8 @@ index 0000000..7256bb0
 +Start-Process "$target\Uninstall.exe" -ArgumentList '/S' -Wait
 +for ($i = 0; $i -lt 60 -and (Test-Path "$bin\StreamCoreStudio.exe"); $i++) { Start-Sleep -Seconds 1 }
 +if (Test-Path "$bin\StreamCoreStudio.exe") { throw 'Deinstallation hat das Programm nicht entfernt' }
++$left = Get-ChildItem $target -Recurse -File -ErrorAction SilentlyContinue
++if ($left) { $left.FullName | Select-Object -First 20; throw 'Deinstallation hat Dateien liegen lassen' }
 +if (-not (Test-Path "$cfg\basic\scenes\Test.json")) { throw 'Deinstallation hat die Szenen gelöscht' }
 +Write-Output 'Alle Tests bestanden'
 +exit 0
