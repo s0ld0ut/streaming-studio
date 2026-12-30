@@ -5037,19 +5037,18 @@ index 2af0c10..4db91ab 100644
  	void setLevels(const float magnitude[MAX_AUDIO_CHANNELS], const float peak[MAX_AUDIO_CHANNELS],
 diff --git a/frontend/data/NEUERUNGEN.txt b/frontend/data/NEUERUNGEN.txt
 new file mode 100644
-index 0000000..d5279be
+index 0000000..6e410bc
 --- /dev/null
 +++ b/frontend/data/NEUERUNGEN.txt
-@@ -0,0 +1,9 @@
+@@ -0,0 +1,8 @@
 +Neu in dieser Version:
-+- Behoben: Nach dem Update startete das Programm nicht neu und bot dasselbe Update wieder an
-+- Behoben: Streaming Studio konnte beim Beenden hängen bleiben und unsichtbar weiterlaufen
-+- Beim Installieren eines Updates siehst du jetzt ein Fenster mit Fortschritt
++- Behoben: Den Sound des eigenen Stingers hörst du jetzt auch selbst, abschaltbar in seinen Eigenschaften
++- Behoben: Animierte Texte blieben unsichtbar, solange keine Schrift ausgewählt war
 +
 +Seit Build 9 dabei:
 +- Eigene Stinger, animierte Texte und animiertes Logo
 +- Beste Einstellungen: testet Leitung und PC und stellt den Stream passend ein
-+- Hilfe-Menü aufgeräumt
++- Updates zeigen ein Fenster mit Fortschritt, Beenden hängt nicht mehr
 diff --git a/frontend/data/license/Inter-OFL.txt b/frontend/data/license/Inter-OFL.txt
 new file mode 100644
 index 0000000..9b2ca37
@@ -66576,10 +66575,10 @@ index 0000000..fa74d6a
 +END
 diff --git a/plugins/studio-motion/data/locale/de-DE.ini b/plugins/studio-motion/data/locale/de-DE.ini
 new file mode 100644
-index 0000000..72a73ec
+index 0000000..5720eec
 --- /dev/null
 +++ b/plugins/studio-motion/data/locale/de-DE.ini
-@@ -0,0 +1,44 @@
+@@ -0,0 +1,45 @@
 +AnimatedText="Animierter Text"
 +AnimatedLogo="Animiertes Logo"
 +Stinger="Eigener Stinger"
@@ -66624,12 +66623,13 @@ index 0000000..72a73ec
 +Stinger.LogoSize="Größe des Logos (%)"
 +Stinger.Length="Dauer"
 +Stinger.Volume="Lautstärke des Sounds"
++Stinger.Monitor="Sound auch selbst hören (Mithören)"
 diff --git a/plugins/studio-motion/data/locale/en-US.ini b/plugins/studio-motion/data/locale/en-US.ini
 new file mode 100644
-index 0000000..d1965d5
+index 0000000..1ee7505
 --- /dev/null
 +++ b/plugins/studio-motion/data/locale/en-US.ini
-@@ -0,0 +1,44 @@
+@@ -0,0 +1,45 @@
 +AnimatedText="Animated Text"
 +AnimatedLogo="Animated Logo"
 +Stinger="Custom Stinger"
@@ -66674,6 +66674,7 @@ index 0000000..d1965d5
 +Stinger.LogoSize="Logo size (%)"
 +Stinger.Length="Duration"
 +Stinger.Volume="Sound volume"
++Stinger.Monitor="Hear the sound yourself (monitoring)"
 diff --git a/plugins/studio-motion/data/logo.png b/plugins/studio-motion/data/logo.png
 new file mode 100644
 index 0000000000000000000000000000000000000000..0731da35ca8d07c7cbd313943d679f72678bea4f
@@ -73467,19 +73468,22 @@ index 0000000..c6cb384
 +}
 diff --git a/plugins/studio-motion/logo-stinger.c b/plugins/studio-motion/logo-stinger.c
 new file mode 100644
-index 0000000..534bed2
+index 0000000..bc18339
 --- /dev/null
 +++ b/plugins/studio-motion/logo-stinger.c
-@@ -0,0 +1,394 @@
+@@ -0,0 +1,443 @@
 +#include <obs-module.h>
 +#include <graphics/image-file.h>
 +#include <util/platform.h>
++#include <util/threading.h>
 +#include <math.h>
 +
 +/* A stinger that is drawn live from a logo and three colours instead of playing a video */
 +
 +#define SOUND_RATE 48000
 +#define MATH_PI 3.14159265f
++/* The sound is sent in small pieces that are this far ahead, monitoring cannot take it all at once */
++#define SOUND_LEAD_NS 150000000ULL
 +
 +struct stinger {
 +	obs_source_t *source;
@@ -73496,8 +73500,11 @@ index 0000000..534bed2
 +	struct vec4 color2;
 +	struct vec4 backdrop;
 +
++	pthread_mutex_t sound_mutex;
 +	float *samples;
 +	uint32_t frames;
++	uint32_t sent;
++	uint64_t sound_start;
 +	bool playing;
 +};
 +
@@ -73609,19 +73616,25 @@ index 0000000..534bed2
 +	}
 +	obs_leave_graphics();
 +
++	pthread_mutex_lock(&s->sound_mutex);
 +	create_sound(s, (float)obs_data_get_int(settings, "volume") / 100.0f);
++	pthread_mutex_unlock(&s->sound_mutex);
++	obs_source_set_monitoring_enabled(s->sound, obs_data_get_bool(settings, "monitor"));
 +	obs_transition_enable_fixed(s->source, true, s->duration);
 +}
 +
 +static void stinger_destroy(void *data)
 +{
 +	struct stinger *s = data;
++	if (s->playing)
++		obs_source_dec_active(s->sound);
 +	obs_source_release(s->sound);
 +	obs_enter_graphics();
 +	gs_image_file_ex_free(&s->logo);
 +	gs_effect_destroy(s->effect);
 +	obs_leave_graphics();
 +	bfree(s->samples);
++	pthread_mutex_destroy(&s->sound_mutex);
 +	bfree(s);
 +}
 +
@@ -73629,6 +73642,7 @@ index 0000000..534bed2
 +{
 +	struct stinger *s = bzalloc(sizeof(*s));
 +	s->source = source;
++	pthread_mutex_init(&s->sound_mutex, NULL);
 +
 +	char *file = obs_module_file("stinger.effect");
 +	char *error = NULL;
@@ -73753,32 +73767,65 @@ index 0000000..534bed2
 +	return true;
 +}
 +
++/* Sends the part of the sound that is due now */
++static void send_sound(struct stinger *s)
++{
++	pthread_mutex_lock(&s->sound_mutex);
++	const uint64_t due_ns = os_gettime_ns() - s->sound_start + SOUND_LEAD_NS;
++	uint32_t due = (uint32_t)(due_ns * SOUND_RATE / 1000000000ULL);
++	if (due > s->frames)
++		due = s->frames;
++
++	if (s->playing && s->samples && due > s->sent) {
++		struct obs_source_audio sound = {
++			.data[0] = (const uint8_t *)(s->samples + s->sent),
++			.frames = due - s->sent,
++			.speakers = SPEAKERS_MONO,
++			.format = AUDIO_FORMAT_FLOAT,
++			.samples_per_sec = SOUND_RATE,
++			.timestamp = s->sound_start + (uint64_t)s->sent * 1000000000ULL / SOUND_RATE,
++		};
++		s->sent = due;
++		obs_source_output_audio(s->sound, &sound);
++	}
++	pthread_mutex_unlock(&s->sound_mutex);
++}
++
 +static void stinger_start(void *data)
 +{
 +	struct stinger *s = data;
 +
 +	if (!s->frames)
 +		return;
-+	if (!s->playing)
++	if (!s->playing) {
 +		obs_source_add_active_child(s->source, s->sound);
-+	s->playing = true;
++		/* The preview in the properties is not active, but should be audible too */
++		obs_source_inc_active(s->sound);
++	}
 +
-+	struct obs_source_audio sound = {
-+		.data[0] = (const uint8_t *)s->samples,
-+		.frames = s->frames,
-+		.speakers = SPEAKERS_MONO,
-+		.format = AUDIO_FORMAT_FLOAT,
-+		.samples_per_sec = SOUND_RATE,
-+		.timestamp = os_gettime_ns(),
-+	};
-+	obs_source_output_audio(s->sound, &sound);
++	pthread_mutex_lock(&s->sound_mutex);
++	s->playing = true;
++	s->sent = 0;
++	s->sound_start = os_gettime_ns();
++	pthread_mutex_unlock(&s->sound_mutex);
++	send_sound(s);
++}
++
++static void stinger_tick(void *data, float seconds)
++{
++	UNUSED_PARAMETER(seconds);
++	struct stinger *s = data;
++	if (s->playing)
++		send_sound(s);
 +}
 +
 +static void stinger_stop(void *data)
 +{
 +	struct stinger *s = data;
-+	if (s->playing)
++	if (s->playing) {
++		obs_source_dec_active(s->sound);
 +		obs_source_remove_active_child(s->source, s->sound);
++	}
 +	s->playing = false;
 +}
 +
@@ -73817,7 +73864,8 @@ index 0000000..534bed2
 +	obs_data_set_default_int(settings, "style", 0);
 +	obs_data_set_default_int(settings, "logo_size", 50);
 +	obs_data_set_default_int(settings, "length", 1300);
-+	obs_data_set_default_int(settings, "volume", 40);
++	obs_data_set_default_int(settings, "volume", 60);
++	obs_data_set_default_bool(settings, "monitor", true);
 +	obs_data_set_default_int(settings, "color_a", 0xFFF2D61B);
 +	obs_data_set_default_int(settings, "color_b", 0xFF9A2EFF);
 +	obs_data_set_default_int(settings, "backdrop", 0xFF1E0B08);
@@ -73845,6 +73893,7 @@ index 0000000..534bed2
 +	obs_property_t *volume =
 +		obs_properties_add_int_slider(props, "volume", obs_module_text("Stinger.Volume"), 0, 100, 1);
 +	obs_property_int_set_suffix(volume, " %");
++	obs_properties_add_bool(props, "monitor", obs_module_text("Stinger.Monitor"));
 +	return props;
 +}
 +
@@ -73857,6 +73906,7 @@ index 0000000..534bed2
 +	.update = stinger_update,
 +	.get_defaults = stinger_defaults,
 +	.get_properties = stinger_properties,
++	.video_tick = stinger_tick,
 +	.video_render = stinger_render,
 +	.audio_render = stinger_audio,
 +	.transition_start = stinger_start,
@@ -73867,10 +73917,10 @@ index 0000000..534bed2
 +};
 diff --git a/plugins/studio-motion/motion-source.c b/plugins/studio-motion/motion-source.c
 new file mode 100644
-index 0000000..f0449a6
+index 0000000..9f4858a
 --- /dev/null
 +++ b/plugins/studio-motion/motion-source.c
-@@ -0,0 +1,745 @@
+@@ -0,0 +1,755 @@
 +#include <obs-module.h>
 +#include <graphics/image-file.h>
 +#include <util/dstr.h>
@@ -74004,7 +74054,17 @@ index 0000000..f0449a6
 +	const long long color = obs_data_get_int(settings, "color");
 +
 +	obs_data_t *child = obs_data_create();
-+	obs_data_set_obj(child, "font", font);
++
++	/* Default values are lost when settings are passed on, so the font is written out completely */
++	obs_data_t *child_font = obs_data_create();
++	const char *face = obs_data_get_string(font, "face");
++	const long long size = obs_data_get_int(font, "size");
++	obs_data_set_string(child_font, "face", *face ? face : "Arial");
++	obs_data_set_string(child_font, "style", obs_data_get_string(font, "style"));
++	obs_data_set_int(child_font, "size", size ? size : 120);
++	obs_data_set_int(child_font, "flags", obs_data_get_int(font, "flags"));
++	obs_data_set_obj(child, "font", child_font);
++	obs_data_release(child_font);
 +	obs_data_set_int(child, "color", color);
 +	obs_data_set_int(child, "color1", color);
 +	obs_data_set_int(child, "color2", color);
