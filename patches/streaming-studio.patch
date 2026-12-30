@@ -1,13 +1,14 @@
 diff --git a/.gitattributes b/.gitattributes
-index 4c165cd..e2b62d2 100644
+index 4c165cd..75de246 100644
 --- a/.gitattributes
 +++ b/.gitattributes
-@@ -7,3 +7,5 @@
+@@ -7,3 +7,6 @@
  *.vcxproj.filters text eol=crlf
  
  cmake/ALL_BUILD.vcxproj.user.in text eol=crlf
 +
 +*.cmd -text
++*.ps1 -text
 diff --git a/CMakePresets.json b/CMakePresets.json
 index 9993474..e64690a 100644
 --- a/CMakePresets.json
@@ -5036,16 +5037,19 @@ index 2af0c10..4db91ab 100644
  	void setLevels(const float magnitude[MAX_AUDIO_CHANNELS], const float peak[MAX_AUDIO_CHANNELS],
 diff --git a/frontend/data/NEUERUNGEN.txt b/frontend/data/NEUERUNGEN.txt
 new file mode 100644
-index 0000000..5e11381
+index 0000000..d5279be
 --- /dev/null
 +++ b/frontend/data/NEUERUNGEN.txt
-@@ -0,0 +1,6 @@
+@@ -0,0 +1,9 @@
 +Neu in dieser Version:
-+- Eigene Stinger: Szenenwechsel aus deinem Logo, mit 4 Stilen, eigenen Farben und Sound
-+- Animierte Texte: Tippen, Neonflackern, Glitch, Farbverlauf, Welle und mehr
-+- Animiertes Logo: macht aus einem Bild eine Animation
++- Behoben: Nach dem Update startete das Programm nicht neu und bot dasselbe Update wieder an
++- Behoben: Streaming Studio konnte beim Beenden hängen bleiben und unsichtbar weiterlaufen
++- Beim Installieren eines Updates siehst du jetzt ein Fenster mit Fortschritt
++
++Seit Build 9 dabei:
++- Eigene Stinger, animierte Texte und animiertes Logo
 +- Beste Einstellungen: testet Leitung und PC und stellt den Stream passend ein
-+- Hilfe-Menü aufgeräumt: keine Verweise mehr auf OBS, dafür Neuigkeiten und Projektseite
++- Hilfe-Menü aufgeräumt
 diff --git a/frontend/data/license/Inter-OFL.txt b/frontend/data/license/Inter-OFL.txt
 new file mode 100644
 index 0000000..9b2ca37
@@ -5145,7 +5149,7 @@ index 0000000..9b2ca37
 +FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 +OTHER DEALINGS IN THE FONT SOFTWARE.
 diff --git a/frontend/data/locale/de-DE.ini b/frontend/data/locale/de-DE.ini
-index 537bf86..ece1843 100644
+index 537bf86..8b06635 100644
 --- a/frontend/data/locale/de-DE.ini
 +++ b/frontend/data/locale/de-DE.ini
 @@ -110,12 +110,12 @@ Grid="Raster"
@@ -5386,7 +5390,7 @@ index 537bf86..ece1843 100644
  PluginManager.Section.Missing.Title="Fehlend"
  PluginManager.Section.Missing.Description="Diese Plugins wurden zuvor installiert, können aber nicht mehr gefunden werden."
  PluginManager.Button.Enable="Plugin \"%1\" aktivieren"
-@@ -1358,3 +1358,106 @@ EncoderMissing.NVENC.Reason.DriverOutdated="Veraltete Grafiktreiber"
+@@ -1358,3 +1358,107 @@ EncoderMissing.NVENC.Reason.DriverOutdated="Veraltete Grafiktreiber"
  EncoderMissing.NVENC.Reason.NoSupportedDevices="Keine NVIDIA-Geräte mit NVENC-Unterstützung gefunden"
  EncoderMissing.NVENC.Reason.SessionLimitExceeded="Kodierer-Sitzungslimit überschritten"
  EncoderMissing.NVENC.Reason.AV1Unsupported="Die AV1-Kodierung wird von keiner installierten NVIDIA-Grafikkarte unterstützt"
@@ -5493,8 +5497,9 @@ index 537bf86..ece1843 100644
 +BestSettings.Row.Bitrate="Bitrate"
 +BestSettings.Row.Dynamic="Bitrate bei schlechter Leitung senken"
 +BestSettings.Row.Mode="Ausgabemodus"
++StudioUpdater.Installing="Update wird installiert. Streaming Studio startet danach von selbst."
 diff --git a/frontend/data/locale/en-US.ini b/frontend/data/locale/en-US.ini
-index 3046ec3..db114b0 100644
+index 3046ec3..ebf0fa4 100644
 --- a/frontend/data/locale/en-US.ini
 +++ b/frontend/data/locale/en-US.ini
 @@ -124,16 +124,16 @@ ComingSoon="Coming Soon"
@@ -5761,7 +5766,7 @@ index 3046ec3..db114b0 100644
  PluginManager.Section.Missing.Title="Missing"
  PluginManager.Section.Missing.Description="These plugins were previously installed but can no longer be found."
  PluginManager.Button.Enable="Enable %1 plugin"
-@@ -1727,3 +1727,106 @@ EncoderMissing.NVENC.Reason.DriverOutdated="Outdated driver"
+@@ -1727,3 +1727,107 @@ EncoderMissing.NVENC.Reason.DriverOutdated="Outdated driver"
  EncoderMissing.NVENC.Reason.NoSupportedDevices="No NVIDIA devices with NVENC support found"
  EncoderMissing.NVENC.Reason.SessionLimitExceeded="Encoder session limit exceeded"
  EncoderMissing.NVENC.Reason.AV1Unsupported="AV1 encoding is not supported by any of the system's NVIDIA GPUs"
@@ -5868,6 +5873,7 @@ index 3046ec3..db114b0 100644
 +BestSettings.Row.Bitrate="Bitrate"
 +BestSettings.Row.Dynamic="Lower bitrate on a bad connection"
 +BestSettings.Row.Mode="Output mode"
++StudioUpdater.Installing="Installing the update. Streaming Studio then starts by itself."
 diff --git a/frontend/data/themes/Neon/checkbox_checked.svg b/frontend/data/themes/Neon/checkbox_checked.svg
 new file mode 100644
 index 0000000..47cde74
@@ -6783,39 +6789,148 @@ index 0000000..436f5c4
 +.report-tile QLabel { background: transparent; }
 +.report-name { color: var(--text_muted); }
 +.report-value { font-size: 18pt; font-weight: bold; color: var(--text_light); }
+diff --git a/frontend/data/update-helper.ps1 b/frontend/data/update-helper.ps1
+new file mode 100644
+index 0000000..5db16f3
+--- /dev/null
++++ b/frontend/data/update-helper.ps1
+@@ -0,0 +1,79 @@
++# Helps update.cmd: window = shows progress, close = ends leftover processes, copy = replaces files that are in use
++param([string]$Step)
++
++$root = $env:SS_DST.TrimEnd('\')
++$inside = $root + '\'
++
++if ($Step -eq 'window') {
++    Add-Type -AssemblyName System.Windows.Forms
++    Add-Type -AssemblyName System.Drawing
++    [System.Windows.Forms.Application]::EnableVisualStyles()
++
++    $form = New-Object System.Windows.Forms.Form
++    $form.Text = 'Streaming Studio'
++    $form.ClientSize = New-Object System.Drawing.Size(460, 110)
++    $form.StartPosition = 'CenterScreen'
++    $form.FormBorderStyle = 'FixedDialog'
++    $form.ControlBox = $false
++    $form.TopMost = $true
++    $form.BackColor = [System.Drawing.Color]::FromArgb(10, 14, 38)
++    $form.ForeColor = [System.Drawing.Color]::White
++
++    $label = New-Object System.Windows.Forms.Label
++    $label.Text = $env:SS_TEXT
++    $label.Font = New-Object System.Drawing.Font('Segoe UI', 10)
++    $label.SetBounds(20, 18, 420, 40)
++    $form.Controls.Add($label)
++
++    $bar = New-Object System.Windows.Forms.ProgressBar
++    $bar.Style = 'Marquee'
++    $bar.MarqueeAnimationSpeed = 25
++    $bar.SetBounds(20, 68, 420, 18)
++    $form.Controls.Add($bar)
++
++    # Disappears when the update is finished, after ten minutes in any case
++    $end = (Get-Date).AddMinutes(10)
++    $timer = New-Object System.Windows.Forms.Timer
++    $timer.Interval = 300
++    $timer.Add_Tick({
++        if (-not (Test-Path -LiteralPath $env:SS_FLAG) -or (Get-Date) -gt $end) { $form.Close() }
++    })
++    $timer.Start()
++    [void]$form.ShowDialog()
++    exit 0
++}
++
++if ($Step -eq 'close') {
++    Get-Process | Where-Object {
++        $_.Path -and $_.Path.StartsWith($inside, [System.StringComparison]::OrdinalIgnoreCase)
++    } | Stop-Process -Force -ErrorAction SilentlyContinue
++
++    # Files that an earlier update had to move out of the way
++    Get-ChildItem -LiteralPath $root -Recurse -File -Filter '*.ssold' -ErrorAction SilentlyContinue |
++        Remove-Item -Force -ErrorAction SilentlyContinue
++    exit 0
++}
++
++if ($Step -eq 'copy') {
++    $source = (Get-Item -LiteralPath $env:SS_SRC).FullName.TrimEnd('\')
++    $failed = 0
++    foreach ($file in Get-ChildItem -LiteralPath $source -Recurse -File -Force) {
++        $target = $root + $file.FullName.Substring($source.Length)
++        try {
++            [void][System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($target))
++            try {
++                [System.IO.File]::Copy($file.FullName, $target, $true)
++            } catch {
++                # Windows does not allow replacing a loaded file, but it allows renaming it
++                [System.IO.File]::Move($target, $target + '.' + [System.Guid]::NewGuid().ToString('N') + '.ssold')
++                [System.IO.File]::Copy($file.FullName, $target, $true)
++            }
++        } catch {
++            $failed++
++        }
++    }
++    if ($failed) { exit 1 }
++    exit 0
++}
++
++exit 1
 diff --git a/frontend/data/update.cmd b/frontend/data/update.cmd
 new file mode 100644
-index 0000000..4394c7b
+index 0000000..6180b4b
 --- /dev/null
 +++ b/frontend/data/update.cmd
-@@ -0,0 +1,29 @@
+@@ -0,0 +1,53 @@
 +@echo off
 +rem Replaces Streaming Studio with the unpacked update in SS_SRC after the process SS_PID has ended.
 +setlocal
 +set "SYS=%SystemRoot%\System32"
++set "PS=%SYS%\WindowsPowerShell\v1.0\powershell.exe"
++set "HELPER=%SS_SRC%\data\obs-studio\update-helper.ps1"
++set "SS_FLAG=%~dp0update.running"
 +set /a TRIES=0
++
++rem The new version brings its own helper, a copy stays usable while files are replaced
++if not exist "%HELPER%" goto nohelper
++copy /y "%HELPER%" "%~dp0update-helper.ps1" >nul
++:nohelper
++set "HELPER=%~dp0update-helper.ps1"
++>"%SS_FLAG%" echo 1
++if exist "%HELPER%" if not defined SS_NOSTART start "" /B "%PS%" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "%HELPER%" window
 +
 +:wait
 +"%SYS%\tasklist.exe" /NH /FI "PID eq %SS_PID%" 2>nul | "%SYS%\find.exe" " %SS_PID% " >nul
-+if errorlevel 1 goto copy
++if errorlevel 1 goto ended
 +set /a TRIES+=1
-+if %TRIES% geq 600 exit /b 1
++if %TRIES% geq 30 goto kill
 +"%SYS%\ping.exe" -n 2 127.0.0.1 >nul
 +goto wait
 +
-+:copy
++:kill
++rem It hangs while closing. Everything is saved long before, so it can be ended.
++"%SYS%\taskkill.exe" /F /PID %SS_PID% >nul 2>nul
++
++:ended
++rem Older copies may still run invisibly and lock the files
++if exist "%HELPER%" "%PS%" -NoProfile -ExecutionPolicy Bypass -File "%HELPER%" close >nul 2>nul
 +"%SYS%\ping.exe" -n 3 127.0.0.1 >nul
-+"%SYS%\Robocopy.exe" "%SS_SRC%" "%SS_DST%" /E /IS /IT /R:10 /W:1 /NP /LOG:"%~dp0update.log" >nul
-+if errorlevel 8 goto failed
++"%SYS%\Robocopy.exe" "%SS_SRC%" "%SS_DST%" /E /IS /IT /R:1 /W:1 /NP /LOG:"%~dp0update.log" >nul
++if not errorlevel 8 goto done
++rem Some file is in use by another program, for example the virtual camera
++if not exist "%HELPER%" goto failed
++"%PS%" -NoProfile -ExecutionPolicy Bypass -File "%HELPER%" copy >nul 2>nul
++if errorlevel 1 goto failed
++
++:done
 +rmdir /s /q "%SS_SRC%"
 +set "CODE=0"
 +goto start
 +
 +:failed
 +set "CODE=1"
-+if defined SS_ERROR start "" "%SYS%\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -WindowStyle Hidden -Command "Add-Type -AssemblyName PresentationFramework; [void][Windows.MessageBox]::Show($env:SS_ERROR, 'Streaming Studio')"
++if defined SS_ERROR start "" "%PS%" -NoProfile -WindowStyle Hidden -Command "Add-Type -AssemblyName PresentationFramework; [void][Windows.MessageBox]::Show($env:SS_ERROR, 'Streaming Studio')"
 +
 +:start
++del "%SS_FLAG%" >nul 2>nul
 +if not defined SS_NOSTART start "" /D "%SS_DST%\bin\64bit" "%SS_DST%\bin\64bit\StreamingStudio.exe"
 +exit /b %CODE%
 diff --git a/frontend/dialogs/BestSettings.cpp b/frontend/dialogs/BestSettings.cpp
@@ -26317,10 +26432,10 @@ index 0000000..a47ea9b
 +};
 diff --git a/frontend/utility/StudioUpdater.cpp b/frontend/utility/StudioUpdater.cpp
 new file mode 100644
-index 0000000..94f1a17
+index 0000000..556e082
 --- /dev/null
 +++ b/frontend/utility/StudioUpdater.cpp
-@@ -0,0 +1,378 @@
+@@ -0,0 +1,379 @@
 +#include "StudioUpdater.hpp"
 +#include "RemoteTextThread.hpp"
 +
@@ -26673,6 +26788,7 @@ index 0000000..94f1a17
 +	environment.insert("SS_SRC", QDir::toNativeSeparators(staging));
 +	environment.insert("SS_DST", QDir::toNativeSeparators(appDir.path()));
 +	environment.insert("SS_ERROR", QTStr("StudioUpdater.CopyFailed"));
++	environment.insert("SS_TEXT", QTStr("StudioUpdater.Installing"));
 +
 +	QProcess installer;
 +	installer.setProgram(system + "cmd.exe");
@@ -27332,7 +27448,7 @@ index 1cb1ef0..5bff46c 100644
  	}
  
 diff --git a/frontend/widgets/OBSBasic.cpp b/frontend/widgets/OBSBasic.cpp
-index 049a8b8..ba90308 100644
+index 049a8b8..d7f2d8b 100644
 --- a/frontend/widgets/OBSBasic.cpp
 +++ b/frontend/widgets/OBSBasic.cpp
 @@ -18,6 +18,9 @@
@@ -27434,7 +27550,15 @@ index 049a8b8..ba90308 100644
  #ifndef WHATSNEW_ENABLED
  	delete ui->actionShowWhatsNew;
  	ui->actionShowWhatsNew = nullptr;
-@@ -1861,6 +1889,8 @@ void OBSBasic::closeWindow()
+@@ -1833,6 +1861,7 @@ void OBSBasic::closeWindow()
+ 	blog(LOG_INFO, SHUTDOWN_SEPARATOR);
+ 
+ 	isClosing_ = true;
++	StartShutdownGuard();
+ 
+ 	/* While closing, a resize event to OBSQTDisplay could be triggered.
+ 	 * The graphics thread on macOS dispatches a lambda function to be
+@@ -1861,6 +1890,8 @@ void OBSBasic::closeWindow()
  	if (logUploadThread) {
  		logUploadThread->wait();
  	}
@@ -27443,7 +27567,7 @@ index 049a8b8..ba90308 100644
  	if (devicePropertiesThread && devicePropertiesThread->isRunning()) {
  		devicePropertiesThread->wait();
  		devicePropertiesThread.reset();
-@@ -1982,12 +2012,7 @@ void OBSBasic::UpdateTitleBar()
+@@ -1982,12 +2013,7 @@ void OBSBasic::UpdateTitleBar()
  	const char *profile = config_get_string(App()->GetUserConfig(), "Basic", "Profile");
  	const char *sceneCollection = config_get_string(App()->GetUserConfig(), "Basic", "SceneCollection");
  
@@ -27458,7 +27582,7 @@ index 049a8b8..ba90308 100644
  		name << " (" << Str("TitleBar.SafeMode") << ")";
  	}
 diff --git a/frontend/widgets/OBSBasic.hpp b/frontend/widgets/OBSBasic.hpp
-index 571de9f..7ec4144 100644
+index 571de9f..d92da61 100644
 --- a/frontend/widgets/OBSBasic.hpp
 +++ b/frontend/widgets/OBSBasic.hpp
 @@ -185,6 +185,8 @@ static inline void ClearProcessPriority()
@@ -27487,7 +27611,7 @@ index 571de9f..7ec4144 100644
  
  	/* -------------------------------------
  	 * MARK: - OBSBasic_Clipboard
-@@ -1618,6 +1625,18 @@ private:
+@@ -1618,6 +1625,19 @@ private:
  	QScopedPointer<QThread> introCheckThread;
  
  	void TimedCheckForUpdates();
@@ -27499,6 +27623,7 @@ index 571de9f..7ec4144 100644
 +	void InitStudioLook();
 +	void UpdateStudioSaver();
 +	void OfferHardwareEncoder();
++	static void StartShutdownGuard();
 +	void InitStudioHelp();
 +	void ShowStudioNews();
 +	void ArrangeStudioDocks();
@@ -27860,10 +27985,10 @@ index bd6deb5..07fae10 100644
  
 diff --git a/frontend/widgets/OBSBasic_StudioLook.cpp b/frontend/widgets/OBSBasic_StudioLook.cpp
 new file mode 100644
-index 0000000..46286f4
+index 0000000..834a225
 --- /dev/null
 +++ b/frontend/widgets/OBSBasic_StudioLook.cpp
-@@ -0,0 +1,347 @@
+@@ -0,0 +1,372 @@
 +#include "OBSBasic.hpp"
 +
 +#include "StudioHeader.hpp"
@@ -27889,6 +28014,13 @@ index 0000000..46286f4
 +#include <QVBoxLayout>
 +
 +#include <algorithm>
++#include <chrono>
++#include <cstdlib>
++#include <thread>
++
++#ifdef _WIN32
++#include <Windows.h>
++#endif
 +
 +namespace {
 +/* Raise this to apply a changed default layout once for everyone */
@@ -27897,6 +28029,9 @@ index 0000000..46286f4
 +/* Frames per second of the preview, the stream always keeps its full rate */
 +constexpr double kPreviewFps = 30.0;
 +constexpr double kPreviewFpsBackground = 10.0;
++
++/* Closing normally takes one or two seconds */
++constexpr int kShutdownLimitSeconds = 45;
 +} // namespace
 +
 +void OBSBasic::InitStudioLook()
@@ -28210,6 +28345,21 @@ index 0000000..46286f4
 +	}
 +	activeConfiguration.SaveSafe("tmp");
 +	ResetOutputs();
++}
++
++/* A plugin or driver that hangs while closing would leave the program running invisibly. It would keep its files
++ * locked, which breaks updates and the next start. */
++void OBSBasic::StartShutdownGuard()
++{
++	std::thread([]() {
++		std::this_thread::sleep_for(std::chrono::seconds(kShutdownLimitSeconds));
++		blog(LOG_WARNING, "Closing took more than %d seconds, ending the program", kShutdownLimitSeconds);
++#ifdef _WIN32
++		TerminateProcess(GetCurrentProcess(), 0);
++#else
++		std::_Exit(0);
++#endif
++	}).detach();
 +}
 diff --git a/frontend/widgets/OBSBasic_SysTray.cpp b/frontend/widgets/OBSBasic_SysTray.cpp
 index d2a2c3a..57528ef 100644
@@ -74651,3 +74801,59 @@ index 707f43f..ca05337 100644
  #ifndef __APPLE__
  	WId handle = window->winId();
  	QSize size = this->size();
+diff --git a/plugins/obs-websocket/src/websocketserver/WebSocketServer.cpp b/plugins/obs-websocket/src/websocketserver/WebSocketServer.cpp
+index 42a0b28..57097fa 100644
+--- a/plugins/obs-websocket/src/websocketserver/WebSocketServer.cpp
++++ b/plugins/obs-websocket/src/websocketserver/WebSocketServer.cpp
+@@ -67,6 +67,7 @@ void WebSocketServer::ServerRunner()
+ 		blog(LOG_ERROR, "[WebSocketServer::ServerRunner] websocketpp instance returned an error");
+ 	}
+ 	blog(LOG_INFO, "[WebSocketServer::ServerRunner] IO thread exited.");
++	_serverRunning = false;
+ }
+ 
+ void WebSocketServer::Start()
+@@ -120,6 +121,7 @@ void WebSocketServer::Start()
+ 
+ 	_server.start_accept();
+ 
++	_serverRunning = true;
+ 	_serverThread = std::thread(&WebSocketServer::ServerRunner, this);
+ 
+ 	blog(LOG_INFO, "[WebSocketServer::Start] Server started successfully on port %d. Possible connect address: %s",
+@@ -155,11 +157,22 @@ void WebSocketServer::Stop()
+ 	_threadPool.waitForDone();
+ 
+ 	// This can delay the thread that it is running on. Bad but kinda required.
+-	while (_sessions.size() > 0)
++	// A client that no longer answers must not keep the whole program from closing.
++	const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
++	while (_serverRunning && std::chrono::steady_clock::now() < deadline)
+ 		std::this_thread::sleep_for(std::chrono::milliseconds(10));
+ 
++	if (_serverRunning) {
++		blog(LOG_WARNING, "[WebSocketServer::Stop] Connections did not close in time, stopping the server anyway.");
++		_server.stop();
++	}
++
+ 	_serverThread.join();
+ 
++	lock.lock();
++	_sessions.clear();
++	lock.unlock();
++
+ 	blog(LOG_INFO, "[WebSocketServer::Stop] Server stopped successfully");
+ }
+ 
+diff --git a/plugins/obs-websocket/src/websocketserver/WebSocketServer.h b/plugins/obs-websocket/src/websocketserver/WebSocketServer.h
+index 6bb406b..0caba62 100644
+--- a/plugins/obs-websocket/src/websocketserver/WebSocketServer.h
++++ b/plugins/obs-websocket/src/websocketserver/WebSocketServer.h
+@@ -90,6 +90,7 @@ private:
+ 	QThreadPool _threadPool;
+ 
+ 	std::thread _serverThread;
++	std::atomic<bool> _serverRunning = false;
+ 	websocketpp::server<websocketpp::config::asio> _server;
+ 
+ 	std::string _authenticationSecret;
