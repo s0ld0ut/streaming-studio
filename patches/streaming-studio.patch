@@ -55949,10 +55949,10 @@ index 0000000..7333fb4
 +} // namespace BackgroundRemoval
 diff --git a/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSCompositorCodeHLSL.hpp b/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSCompositorCodeHLSL.hpp
 new file mode 100644
-index 0000000..2d82ed4
+index 0000000..19d4117
 --- /dev/null
 +++ b/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSCompositorCodeHLSL.hpp
-@@ -0,0 +1,420 @@
+@@ -0,0 +1,423 @@
 +// SPDX-FileCopyrightText: 2026 Kaito Udagawa <umireon@kaito.tokyo>
 +//
 +// SPDX-License-Identifier: Apache-2.0
@@ -56120,6 +56120,9 @@ index 0000000..2d82ed4
 +	return uv + direction * halfPixel * 12.0 * (1.0 - opacity) * step(0.02, steepness);
 +}
 +
++)HLSL"
++// MSVC allows no more than 16380 characters in one literal, neighbors become one string
++R"HLSL(
 +/*
 + * The inputs of the guided filter (He, Sun and Tang, TPAMI 2013; the fast guided filter of He and
 + * Sun, 2015) at the subsampled size of the target: I, the guide, the Rec. 709 luma of the frame as
