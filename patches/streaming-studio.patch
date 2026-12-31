@@ -4782,10 +4782,20 @@ index 0000000..efe2bef
 +- **Roy Shilkrot, Kaito Udagawa** – Webcam-Hintergrund entfernen
 diff --git a/frontend/data/NEUERUNGEN.txt b/frontend/data/NEUERUNGEN.txt
 new file mode 100644
-index 0000000..2dec725
+index 0000000..16d22cb
 --- /dev/null
 +++ b/frontend/data/NEUERUNGEN.txt
-@@ -0,0 +1,62 @@
+@@ -0,0 +1,72 @@
++# Version 0.0.5 – Text ausrichten und aufgeräumte Neuigkeiten
++
++Neu:
++
++- „Animierter Text“ lässt sich links, zentriert oder rechts ausrichten
++
++Verbessert:
++
++- Hilfe > Neuigkeiten: Jede Version ist jetzt ein Feld zum Aufklappen
++
 +# Version 0.0.4 – Webcam-Formen, besseres Mikrofon und Sicherungen
 +
 +Neu:
@@ -6357,10 +6367,10 @@ index 0000000..5f70137
 +<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#E6E9F5" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.500h3.500L12 5.500v13L7.500 14.500H4z M15.500 9a4.500 4.500 0 0 1 0 6 M18.500 6.500a8.500 8.500 0 0 1 0 11"/></svg>
 diff --git a/frontend/data/themes/Yami_Neon.ovt b/frontend/data/themes/Yami_Neon.ovt
 new file mode 100644
-index 0000000..5b56e66
+index 0000000..919c274
 --- /dev/null
 +++ b/frontend/data/themes/Yami_Neon.ovt
-@@ -0,0 +1,663 @@
+@@ -0,0 +1,684 @@
 +/* STREAMCORE STUDIO - Neon
 + * Variant of Yami (OBS Studio, GPLv2). Dark blue-black surfaces, cyan for
 + * selection and focus, magenta only for "on air" states. */
@@ -6801,6 +6811,27 @@ index 0000000..5b56e66
 +    background: #42121F;
 +    border-color: var(--red2);
 +    color: var(--text_light);
++}
++
++/* News: one line per version that opens */
++#studioNewsTitle {
++    background: var(--grey5);
++    border: 1px solid var(--border_color);
++    border-radius: 10px;
++    padding: 9px 12px;
++    font-weight: bold;
++    color: var(--text_light);
++    text-align: left;
++}
++
++#studioNewsTitle:hover,
++#studioNewsTitle:focus,
++#studioNewsTitle:checked {
++    border-color: var(--cyan);
++}
++
++#studioNewsText {
++    padding: 2px 12px 8px 12px;
 +}
 +
 +#studioSearch {
@@ -31019,10 +31050,10 @@ index 0000000..5940a9f
 +}
 diff --git a/frontend/widgets/OBSBasic_StudioLook.cpp b/frontend/widgets/OBSBasic_StudioLook.cpp
 new file mode 100644
-index 0000000..e9bfae4
+index 0000000..54ed315
 --- /dev/null
 +++ b/frontend/widgets/OBSBasic_StudioLook.cpp
-@@ -0,0 +1,650 @@
+@@ -0,0 +1,676 @@
 +#include "OBSBasic.hpp"
 +
 +#include "StudioHeader.hpp"
@@ -31046,9 +31077,11 @@ index 0000000..e9bfae4
 +#include <QDesktopServices>
 +#include <QDialogButtonBox>
 +#include <QFile>
++#include <QLabel>
 +#include <QMessageBox>
-+#include <QTextBrowser>
++#include <QScrollArea>
 +#include <QTimer>
++#include <QToolButton>
 +#include <QUrl>
 +#include <QVBoxLayout>
 +
@@ -31561,25 +31594,49 @@ index 0000000..e9bfae4
 +		}
 +	}
 +
-+	/* Every entry starts with a heading, the newest one comes first */
-+	qsizetype end = 0;
-+	for (int i = 0; i < kNewsCount && end >= 0; i++) {
-+		end = text.indexOf("\n# Version ", end + 1);
-+	}
-+	if (end >= 0) {
-+		text.truncate(end);
-+	}
-+
 +	QDialog dialog(this);
 +	dialog.setWindowTitle(QTStr("StudioHelp.News"));
-+	dialog.resize(560, 380);
++	dialog.resize(620, 440);
 +	QVBoxLayout *layout = new QVBoxLayout(&dialog);
-+	QTextBrowser *browser = new QTextBrowser(&dialog);
-+	/* Main headings would be far too large in this small window */
-+	browser->setMarkdown(text.replace("# Version ", "### Version "));
++	QScrollArea *area = new QScrollArea(&dialog);
++	area->setWidgetResizable(true);
++	area->setFrameShape(QFrame::NoFrame);
++	QWidget *content = new QWidget(area);
++	QVBoxLayout *entries = new QVBoxLayout(content);
++	entries->setContentsMargins(0, 0, 6, 0);
++	entries->setSpacing(6);
++
++	/* Every entry starts with a heading, the newest one comes first. All of them are closed at the beginning. */
++	const QString heading = "# Version ";
++	const QStringList versions = ("\n" + text).split("\n" + heading).mid(1, kNewsCount);
++	for (const QString &version : versions) {
++		QToolButton *title = new QToolButton(content);
++		title->setObjectName("studioNewsTitle");
++		title->setText("Version " + version.section('\n', 0, 0).trimmed());
++		title->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
++		title->setArrowType(Qt::RightArrow);
++		title->setCheckable(true);
++		title->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
++
++		QLabel *changes = new QLabel(content);
++		changes->setObjectName("studioNewsText");
++		changes->setTextFormat(Qt::MarkdownText);
++		changes->setText(version.section('\n', 1));
++		changes->setWordWrap(true);
++		changes->setVisible(false);
++
++		connect(title, &QToolButton::toggled, changes, [title, changes](bool open) {
++			title->setArrowType(open ? Qt::DownArrow : Qt::RightArrow);
++			changes->setVisible(open);
++		});
++		entries->addWidget(title);
++		entries->addWidget(changes);
++	}
++	entries->addStretch();
++	area->setWidget(content);
 +	QDialogButtonBox *buttons = new QDialogButtonBox(QDialogButtonBox::Close, &dialog);
 +	connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
-+	layout->addWidget(browser);
++	layout->addWidget(area);
 +	layout->addWidget(buttons);
 +	dialog.exec();
 +}
@@ -71145,10 +71202,10 @@ index 0000000..d71ca38
 +}
 diff --git a/plugins/studio-motion/data/locale/de-DE.ini b/plugins/studio-motion/data/locale/de-DE.ini
 new file mode 100644
-index 0000000..cd56fcd
+index 0000000..0556d20
 --- /dev/null
 +++ b/plugins/studio-motion/data/locale/de-DE.ini
-@@ -0,0 +1,100 @@
+@@ -0,0 +1,104 @@
 +AnimatedText="Animierter Text"
 +AnimatedLogo="Animiertes Logo"
 +Stinger="Eigener Stinger"
@@ -71249,12 +71306,16 @@ index 0000000..cd56fcd
 +Scream="Schrei-Schutz"
 +Scream.Limit="So laut darfst du höchstens sein"
 +Scream.Limit.Help="Je weiter links, desto leiser werden Schreie. Normales Reden bleibt gleich. Der Filter gehört ganz nach unten in die Liste."
++Align="Ausrichtung"
++Align.Left="Links"
++Align.Center="Zentriert"
++Align.Right="Rechts"
 diff --git a/plugins/studio-motion/data/locale/en-US.ini b/plugins/studio-motion/data/locale/en-US.ini
 new file mode 100644
-index 0000000..9782978
+index 0000000..1bd0ec7
 --- /dev/null
 +++ b/plugins/studio-motion/data/locale/en-US.ini
-@@ -0,0 +1,100 @@
+@@ -0,0 +1,104 @@
 +AnimatedText="Animated Text"
 +AnimatedLogo="Animated Logo"
 +Stinger="Custom Stinger"
@@ -71355,6 +71416,10 @@ index 0000000..9782978
 +Scream="Scream Guard"
 +Scream.Limit="Loudest You May Get"
 +Scream.Limit.Help="The further left, the quieter screams get. Normal speech stays the same. This filter belongs at the bottom of the list."
++Align="Alignment"
++Align.Left="Left"
++Align.Center="Centered"
++Align.Right="Right"
 diff --git a/plugins/studio-motion/data/logo.png b/plugins/studio-motion/data/logo.png
 new file mode 100644
 index 0000000000000000000000000000000000000000..77d355fac5aefad6fe9ee32db7c7a88fa81f0327
@@ -77784,10 +77849,10 @@ index 0000000..0a24267
 +};
 diff --git a/plugins/studio-motion/motion-source.c b/plugins/studio-motion/motion-source.c
 new file mode 100644
-index 0000000..48e4e9b
+index 0000000..c1bade2
 --- /dev/null
 +++ b/plugins/studio-motion/motion-source.c
-@@ -0,0 +1,790 @@
+@@ -0,0 +1,932 @@
 +#include <obs-module.h>
 +#include <graphics/image-file.h>
 +#include <util/dstr.h>
@@ -77814,6 +77879,12 @@ index 0000000..48e4e9b
 +	ENTRY_POP,
 +	ENTRY_LEFT,
 +	ENTRY_BOTTOM,
++};
++
++enum motion_align {
++	ALIGN_LEFT,
++	ALIGN_CENTER,
++	ALIGN_RIGHT,
 +};
 +
 +#define ENTRY_SECONDS 0.7f
@@ -77845,6 +77916,15 @@ index 0000000..48e4e9b
 +	struct dstr shown;
 +	uint32_t text_cx;
 +	uint32_t text_cy;
++
++	int align;
++	/* Width of each line that is typed on its own */
++	DARRAY(uint32_t) widths;
++	/* Texts with several rows are drawn row by row unless they are aligned to the left */
++	bool by_rows;
++	DARRAY(obs_source_t *) rows;
++	float row_height;
++	size_t typed_row;
 +
 +	/* logo */
 +	gs_image_file_ex_t image;
@@ -77908,6 +77988,31 @@ index 0000000..48e4e9b
 +	da_free(m->measures);
 +}
 +
++static void clear_rows(struct motion *m)
++{
++	for (size_t i = 0; i < m->rows.num; i++)
++		obs_source_release(m->rows.array[i]);
++	da_free(m->rows);
++}
++
++/* Free space left of a row of this width */
++static float align_offset(struct motion *m, uint32_t width)
++{
++	const float rest = m->text_cx > width ? (float)(m->text_cx - width) : 0.0f;
++	return m->align == ALIGN_CENTER ? floorf(rest * 0.5f) : m->align == ALIGN_RIGHT ? rest : 0.0f;
++}
++
++static void add_measure(struct motion *m, obs_data_t *base, const char *text)
++{
++	obs_data_t *line = obs_data_create();
++	obs_data_apply(line, base);
++	obs_data_set_string(line, "text", text);
++	obs_source_t *measure = obs_source_create_private(obs_source_get_id(m->text), "studio_text_size", line);
++	obs_data_release(line);
++	if (measure)
++		da_push_back(m->measures, &measure);
++}
++
 +static void clear_lines(struct motion *m)
 +{
 +	for (size_t i = 0; i < m->lines.num; i++)
@@ -77922,6 +78027,22 @@ index 0000000..48e4e9b
 +	m->deleting = false;
 +	m->typing_done = false;
 +	m->type_wait = 0.0f;
++	m->typed_row = 0;
++}
++
++/* One hidden text per row and one for all of them together. Finished in finish_rows(). */
++static void measure_rows(struct motion *m, obs_data_t *base, const char *text)
++{
++	char **split = strlist_split(text, '\n', true);
++	for (char **row = split; row && *row; row++) {
++		const size_t length = strlen(*row);
++		if (length && (*row)[length - 1] == '\r')
++			(*row)[length - 1] = 0;
++		add_measure(m, base, *row);
++	}
++	strlist_free(split);
++	add_measure(m, base, text);
++	m->measure_ticks = 0;
 +}
 +
 +static void update_text(struct motion *m, obs_data_t *settings)
@@ -77958,7 +78079,20 @@ index 0000000..48e4e9b
 +	m->hold = (float)obs_data_get_double(settings, "hold");
 +	m->loop = obs_data_get_bool(settings, "loop");
 +
-+	if (m->style != STYLE_TYPE) {
++	const bool type = m->style == STYLE_TYPE;
++	const bool line_by_line = type && obs_data_get_bool(settings, "line_by_line");
++	m->align = (int)obs_data_get_int(settings, "align");
++	m->by_rows = m->align != ALIGN_LEFT && !line_by_line && strchr(text, '\n');
++	if (!m->by_rows)
++		clear_rows(m);
++
++	if (!type && m->by_rows) {
++		/* The rows so far are shown until the new ones are ready, otherwise the text would flicker */
++		measure_rows(m, child, text);
++		obs_data_release(child);
++		return;
++	}
++	if (!type) {
 +		dstr_copy(&m->shown, text);
 +		m->text_cx = 0;
 +		m->text_cy = 0;
@@ -77967,7 +78101,7 @@ index 0000000..48e4e9b
 +	}
 +
 +	/* Types either the whole text or one line after the other */
-+	if (obs_data_get_bool(settings, "line_by_line")) {
++	if (line_by_line) {
 +		char **split = strlist_split(text, '\n', false);
 +		for (char **line = split; line && *line; line++) {
 +			struct dstr clean = {0};
@@ -77988,20 +78122,42 @@ index 0000000..48e4e9b
 +
 +	/* The source keeps the size of the finished text, otherwise it would jump around. A text only knows its size
 +	 * after the next frame, so this is finished in measure_lines(). */
-+	for (size_t i = 0; i < m->lines.num; i++) {
-+		obs_data_t *line = obs_data_create();
-+		obs_data_apply(line, child);
-+		obs_data_set_string(line, "text", m->lines.array[i]);
-+		obs_source_t *measure =
-+			obs_source_create_private(obs_source_get_id(m->text), "studio_text_size", line);
-+		obs_data_release(line);
-+		if (measure)
-+			da_push_back(m->measures, &measure);
-+	}
++	if (m->by_rows)
++		measure_rows(m, child, text);
++	else
++		for (size_t i = 0; i < m->lines.num; i++)
++			add_measure(m, child, m->lines.array[i]);
 +	m->measure_ticks = 0;
 +	obs_data_release(child);
 +	restart_typing(m);
 +	show_text(m, "");
++}
++
++/* The measured rows stay and are drawn, the last one was the whole text and only tells the height */
++static void finish_rows(struct motion *m)
++{
++	clear_rows(m);
++	if (m->measures.num < 2) {
++		clear_measures(m);
++		return;
++	}
++	const size_t count = m->measures.num - 1;
++	uint32_t cx = 0, cy = 0;
++	for (size_t i = 0; i < count; i++) {
++		const uint32_t row_cx = obs_source_get_base_width(m->measures.array[i]);
++		const uint32_t row_cy = obs_source_get_base_height(m->measures.array[i]);
++		cx = row_cx > cx ? row_cx : cx;
++		cy = row_cy > cy ? row_cy : cy;
++		da_push_back(m->rows, &m->measures.array[i]);
++	}
++	const uint32_t whole = obs_source_get_base_height(m->measures.array[count]);
++	m->row_height = whole > cy && count > 1 ? (float)(whole - cy) / (float)(count - 1) : (float)cy;
++	if (m->row_height < (float)cy * 0.6f)
++		m->row_height = (float)cy;
++	m->text_cx = cx;
++	m->text_cy = cy + (uint32_t)ceilf(m->row_height * (float)(count - 1));
++	obs_source_release(m->measures.array[count]);
++	da_free(m->measures);
 +}
 +
 +/* Returns false while the size of the lines is still unknown */
@@ -78013,9 +78169,15 @@ index 0000000..48e4e9b
 +		return false;
 +
 +	uint32_t cx = 0, cy = 0;
++	da_resize(m->widths, 0);
++	if (m->by_rows) {
++		finish_rows(m);
++		return true;
++	}
 +	for (size_t i = 0; i < m->measures.num; i++) {
 +		const uint32_t line_cx = obs_source_get_base_width(m->measures.array[i]);
 +		const uint32_t line_cy = obs_source_get_base_height(m->measures.array[i]);
++		da_push_back(m->widths, &line_cx);
 +		cx = line_cx > cx ? line_cx : cx;
 +		cy = line_cy > cy ? line_cy : cy;
 +	}
@@ -78058,7 +78220,16 @@ index 0000000..48e4e9b
 +
 +	struct dstr part = {0};
 +	dstr_ncopy(&part, line, utf8_offset(line, m->typed));
-+	show_text(m, part.array ? part.array : "");
++	const char *visible = part.array ? part.array : "";
++	if (m->by_rows) {
++		/* Finished rows are drawn from their own text, only the last one is still being typed */
++		m->typed_row = 0;
++		for (const char *next = strchr(visible, '\n'); next; next = strchr(visible, '\n')) {
++			m->typed_row++;
++			visible = next + 1;
++		}
++	}
++	show_text(m, visible);
 +	dstr_free(&part);
 +}
 +
@@ -78162,6 +78333,8 @@ index 0000000..48e4e9b
 +		obs_source_release(m->text);
 +	clear_lines(m);
 +	clear_measures(m);
++	clear_rows(m);
++	da_free(m->widths);
 +	dstr_free(&m->shown);
 +
 +	obs_enter_graphics();
@@ -78244,7 +78417,7 @@ index 0000000..48e4e9b
 +		m->entry_time += seconds;
 +
 +	if (m->is_text) {
-+		if (m->style == STYLE_TYPE && measure_lines(m))
++		if ((m->style == STYLE_TYPE || m->by_rows) && measure_lines(m) && m->style == STYLE_TYPE)
 +			tick_typing(m, seconds * m->speed);
 +	} else if (m->image_loaded && m->image.is_animated_gif) {
 +		if (gs_image_file_ex_tick(&m->image, (uint64_t)(seconds * m->speed * 1000000000.0f))) {
@@ -78255,14 +78428,43 @@ index 0000000..48e4e9b
 +	}
 +}
 +
++static void draw_text_at(obs_source_t *text, float x, float y)
++{
++	gs_matrix_push();
++	gs_matrix_translate3f(x, y, 0.0f);
++	obs_source_video_render(text);
++	gs_matrix_pop();
++}
++
++static void draw_text(struct motion *m, float line_x)
++{
++	const bool typing = m->style == STYLE_TYPE;
++	if (!m->by_rows) {
++		if (!dstr_is_empty(&m->shown))
++			draw_text_at(m->text, line_x, 0.0f);
++		return;
++	}
++
++	for (size_t i = 0; i < m->rows.num && (!typing || i <= m->typed_row); i++) {
++		obs_source_t *row = m->rows.array[i];
++		const uint32_t width = obs_source_get_base_width(row);
++		const bool unfinished = typing && i == m->typed_row;
++		if (width && (!unfinished || !dstr_is_empty(&m->shown)))
++			draw_text_at(unfinished ? m->text : row, align_offset(m, width), m->row_height * (float)i);
++	}
++}
++
 +static void draw_content(struct motion *m, uint32_t cx, uint32_t cy, uint32_t pad)
 +{
++	/* A line starts where it will be once it is complete, so it does not move while it is typed */
++	const bool single = m->style == STYLE_TYPE && !m->by_rows && m->line < m->widths.num;
++	const float line_x = single ? align_offset(m, m->widths.array[m->line]) : 0.0f;
++
 +	gs_matrix_push();
 +	gs_matrix_translate3f((float)pad, (float)pad, 0.0f);
 +
 +	if (m->is_text) {
-+		if (!dstr_is_empty(&m->shown))
-+			obs_source_video_render(m->text);
++		draw_text(m, line_x);
 +	} else {
 +		gs_effect_t *effect = obs_get_base_effect(OBS_EFFECT_DEFAULT);
 +		gs_effect_set_texture(gs_effect_get_param_by_name(effect, "image"),
@@ -78284,7 +78486,7 @@ index 0000000..48e4e9b
 +			gs_effect_t *solid = obs_get_base_effect(OBS_EFFECT_SOLID);
 +			gs_effect_set_vec4(gs_effect_get_param_by_name(solid, "color"), &m->color1);
 +			gs_matrix_push();
-+			gs_matrix_translate3f((float)pad + x, (float)pad + line_height * 0.12f, 0.0f);
++			gs_matrix_translate3f((float)pad + line_x + x, (float)pad + line_height * 0.12f, 0.0f);
 +			while (gs_effect_loop(solid, "Solid"))
 +				gs_draw_sprite(NULL, 0, (uint32_t)fmaxf(2.0f, line_height * 0.05f),
 +					       (uint32_t)(line_height * 0.76f));
@@ -78516,6 +78718,11 @@ index 0000000..48e4e9b
 +	obs_properties_t *props = obs_properties_create();
 +	obs_properties_add_text(props, "text", obs_module_text("Text"), OBS_TEXT_MULTILINE);
 +	obs_properties_add_font(props, "font", obs_module_text("Font"));
++	obs_property_t *align = obs_properties_add_list(props, "align", obs_module_text("Align"), OBS_COMBO_TYPE_LIST,
++							OBS_COMBO_FORMAT_INT);
++	obs_property_list_add_int(align, obs_module_text("Align.Left"), ALIGN_LEFT);
++	obs_property_list_add_int(align, obs_module_text("Align.Center"), ALIGN_CENTER);
++	obs_property_list_add_int(align, obs_module_text("Align.Right"), ALIGN_RIGHT);
 +	obs_properties_add_color(props, "color", obs_module_text("TextColor"));
 +	add_shared_properties(props, true);
 +	return props;
