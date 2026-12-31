@@ -348,15 +348,17 @@ index ec1c96c..ce37f82 100644
 +    dialogs/TwitchStatsSetup.hpp
  )
 diff --git a/frontend/cmake/ui-utility.cmake b/frontend/cmake/ui-utility.cmake
-index 387385d..0270c15 100644
+index 387385d..2e5e274 100644
 --- a/frontend/cmake/ui-utility.cmake
 +++ b/frontend/cmake/ui-utility.cmake
-@@ -43,6 +43,14 @@ target_sources(
+@@ -43,6 +43,16 @@ target_sources(
      utility/QuickTransition.hpp
      utility/RemoteTextThread.cpp
      utility/RemoteTextThread.hpp
 +    utility/StreamReport.cpp
 +    utility/StreamReport.hpp
++    utility/StudioElevation.cpp
++    utility/StudioElevation.hpp
 +    utility/StudioMigration.cpp
 +    utility/StudioMigration.hpp
 +    utility/StudioUpdater.cpp
@@ -4771,10 +4773,35 @@ index 0000000..efe2bef
 +- **Roy Shilkrot, Kaito Udagawa** – Webcam-Hintergrund entfernen
 diff --git a/frontend/data/NEUERUNGEN.txt b/frontend/data/NEUERUNGEN.txt
 new file mode 100644
-index 0000000..06f2abf
+index 0000000..2e3a0c7
 --- /dev/null
 +++ b/frontend/data/NEUERUNGEN.txt
-@@ -0,0 +1,14 @@
+@@ -0,0 +1,39 @@
++# Version 0.0.2 – Besserer Bericht und bessere Webcam
++
++Neu:
++
++- Der Stream-Bericht sagt jetzt klar, wie gut dein Stream lief, zeigt die 3 schlimmsten Stellen und gibt Tipps
++- „Vorrang auf der Grafikkarte“ im Menü „Ansicht“: Der Stream kommt vor dem Spiel an die Reihe
++- „Virtuelle Kamera einrichten“ im Menü „Werkzeuge“
++- Neuer Regler „Kante weich“ bei „Hintergrund entfernen (KI)“
++
++Verbessert:
++
++- „Hintergrund entfernen (KI)“: weiche Kanten, feinere Haare, weniger Flecken, und der Umriss folgt Bewegungen sofort
++- Gleiche Probleme zählen im Bericht nur noch einmal
++
++Behoben:
++
++- Bots und Stream Deck konnten sich nach einem Update manchmal nicht verbinden
++- Der Sound vom eigenen Stinger setzte aus, wenn der PC kurz hing
++- Der Schreibmaschinen-Text sprang beim Tippen
++- Twitch-Zahlen fehlten im Bericht, wenn das Programm direkt nach dem Stream geschlossen wurde
++- Der Bericht geht bei einem Absturz nicht mehr verloren
++- Das Twitch-Konto lässt sich jetzt wechseln
++- Pausierte Aufnahmen zeigen oben „PAUSE“
++- „Oberfläche zurücksetzen“ behält die Szenen-Kacheln
++
 +# Version 0.0.1 – Das erste offizielle Update
 +
 +Neu:
@@ -4888,7 +4915,7 @@ index 0000000..9b2ca37
 +FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 +OTHER DEALINGS IN THE FONT SOFTWARE.
 diff --git a/frontend/data/locale/de-DE.ini b/frontend/data/locale/de-DE.ini
-index 537bf86..343bc3a 100644
+index 537bf86..6587a32 100644
 --- a/frontend/data/locale/de-DE.ini
 +++ b/frontend/data/locale/de-DE.ini
 @@ -65,7 +65,7 @@ Copy="Kopieren"
@@ -5194,7 +5221,7 @@ index 537bf86..343bc3a 100644
  PluginManager.Section.Missing.Title="Fehlend"
  PluginManager.Section.Missing.Description="Diese Plugins wurden zuvor installiert, können aber nicht mehr gefunden werden."
  PluginManager.Button.Enable="Plugin \"%1\" aktivieren"
-@@ -1358,3 +1358,107 @@ EncoderMissing.NVENC.Reason.DriverOutdated="Veraltete Grafiktreiber"
+@@ -1358,3 +1358,137 @@ EncoderMissing.NVENC.Reason.DriverOutdated="Veraltete Grafiktreiber"
  EncoderMissing.NVENC.Reason.NoSupportedDevices="Keine NVIDIA-Geräte mit NVENC-Unterstützung gefunden"
  EncoderMissing.NVENC.Reason.SessionLimitExceeded="Kodierer-Sitzungslimit überschritten"
  EncoderMissing.NVENC.Reason.AV1Unsupported="Die AV1-Kodierung wird von keiner installierten NVIDIA-Grafikkarte unterstützt"
@@ -5245,10 +5272,9 @@ index 537bf86..343bc3a 100644
 +StreamReport.NoOutages="Keine Ausfälle. Der Stream lief sauber durch."
 +StreamReport.Dropped="Verlorene Bilder"
 +StreamReport.Frames="%1 Bilder"
-+StreamReport.Outage.Connection="Verbindung zu Twitch getrennt, nach %1 s wieder da"
-+StreamReport.Outage.Network="Internet zu langsam: %1 Bilder verloren in %2 s"
-+StreamReport.Outage.Encoder="Encoder überlastet: %1 Bilder ausgelassen in %2 s"
-+StreamReport.Outage.Render="Grafikkarte überlastet: %1 Bilder zu spät in %2 s"
++StreamReport.Outage.Connection="Verbindung zu Twitch getrennt, nach %1 wieder da"
++StreamReport.Outage.Network="Internet zu langsam: %1 s Bild fehlten, verteilt auf %2"
++StreamReport.Outage.Encoder="Encoder überlastet: %1 s Bild fehlten, verteilt auf %2"
 +StreamReport.Outage.Ended="Stream wurde abgebrochen: %1"
 +StreamReport.NotConnected="Zuschauer, Follower, Subs, Bits und Clips kommen von Twitch. Dafür musst du dein Konto einmal verbinden. Follower und Clips lassen sich für diesen Stream dann noch nachladen."
 +StreamReport.Loading="Die Zahlen von Twitch werden geladen …"
@@ -5302,8 +5328,39 @@ index 537bf86..343bc3a 100644
 +BestSettings.Row.Dynamic="Bitrate bei schlechter Leitung senken"
 +BestSettings.Row.Mode="Ausgabemodus"
 +StudioUpdater.Installing="Update wird installiert. STREAMCORE STUDIO startet danach von selbst."
++StreamReport.Outage.Computer="PC überlastet: %1 s Bild fehlten, verteilt auf %2"
++StreamReport.Outage.NotBack="Verbindung zu Twitch getrennt und bis zum Ende nicht zurück (%1)"
++StreamReport.Seconds="%1 Sekunden"
++StreamReport.Minutes="%1 Minuten"
++StreamReport.Rating.VeryGood="Sehr gut: %1 % der Bilder kamen an"
++StreamReport.Rating.Good="Gut: %1 % der Bilder kamen an"
++StreamReport.Rating.Fair="Mittel: nur %1 % der Bilder kamen an"
++StreamReport.Rating.Bad="Schlecht: nur %1 % der Bilder kamen an"
++StreamReport.Worst="Die schlimmsten Stellen"
++StreamReport.AllOutages="Alle spürbaren Ausfälle"
++StreamReport.Tiny="Winzige Aussetzer, die kaum jemand sieht: %1, zusammen %2 s"
++StreamReport.Tip="Tipp: %1"
++StreamReport.Tip.Computer="Begrenze die FPS im Spiel auf 60 oder stell die Grafik im Spiel niedriger."
++StreamReport.Tip.Encoder="Stell den Encoder auf eine schnellere Voreinstellung oder streame mit kleinerer Auflösung."
++StreamReport.Tip.Network="Senke die Bitrate etwas und pausiere Downloads. Ein Netzwerkkabel ist stabiler als WLAN."
++StreamReport.Tip.Connection="Prüfe Router und Netzwerkkabel. Manchmal liegt es auch an Twitch."
++StreamReport.Unfinished="Zwischenstand: Der Stream lief hier noch. Das Programm wurde nicht normal beendet."
++StudioHeader.Paused="PAUSE"
++TwitchConnect.SignedIn="Du bist als %1 angemeldet. Mit „Docks anlegen“ geht es weiter. Für einen anderen Kanal klick auf „Konto wechseln“."
++TwitchConnect.Switch="Konto wechseln"
++StudioCamera.Menu="Virtuelle Kamera einrichten"
++StudioCamera.Title="Virtuelle Kamera"
++StudioCamera.Text="Mit der virtuellen Kamera zeigst du dein Bild auch in Discord oder Zoom. Dafür muss sie einmal in Windows angemeldet werden, Windows fragt dabei nach deiner Zustimmung.\n\nJetzt einrichten?"
++StudioCamera.Failed="Die virtuelle Kamera konnte nicht eingerichtet werden. Hast du die Frage von Windows mit „Ja“ beantwortet?"
++StudioCamera.Restart="Die virtuelle Kamera ist eingerichtet. Damit sie erscheint, muss das Programm neu starten.\n\nJetzt neu starten?"
++StudioCamera.Later="Die virtuelle Kamera ist eingerichtet und erscheint nach dem nächsten Start."
++StudioPriority.Menu="Vorrang auf der Grafikkarte"
++StudioPriority.Title="Vorrang auf der Grafikkarte"
++StudioPriority.Text="Dein Stream kommt dann vor dem Spiel an die Reihe und ruckelt weniger. Das Spiel kann dadurch ein paar FPS verlieren.\n\nWindows erlaubt das nur Programmen mit Administratorrechten. Deshalb fragt Windows ab jetzt bei jedem Start nach deiner Zustimmung.\n\nEinschalten und neu starten?"
++StudioPriority.Off="Der Vorrang ist ab dem nächsten Start aus."
++StudioPriority.Later="Der Vorrang gilt ab dem nächsten Start."
 diff --git a/frontend/data/locale/en-US.ini b/frontend/data/locale/en-US.ini
-index 3046ec3..1d706fb 100644
+index 3046ec3..55f0536 100644
 --- a/frontend/data/locale/en-US.ini
 +++ b/frontend/data/locale/en-US.ini
 @@ -77,7 +77,7 @@ Copy="Copy"
@@ -5608,7 +5665,7 @@ index 3046ec3..1d706fb 100644
  PluginManager.Section.Missing.Title="Missing"
  PluginManager.Section.Missing.Description="These plugins were previously installed but can no longer be found."
  PluginManager.Button.Enable="Enable %1 plugin"
-@@ -1727,3 +1727,107 @@ EncoderMissing.NVENC.Reason.DriverOutdated="Outdated driver"
+@@ -1727,3 +1727,137 @@ EncoderMissing.NVENC.Reason.DriverOutdated="Outdated driver"
  EncoderMissing.NVENC.Reason.NoSupportedDevices="No NVIDIA devices with NVENC support found"
  EncoderMissing.NVENC.Reason.SessionLimitExceeded="Encoder session limit exceeded"
  EncoderMissing.NVENC.Reason.AV1Unsupported="AV1 encoding is not supported by any of the system's NVIDIA GPUs"
@@ -5659,10 +5716,9 @@ index 3046ec3..1d706fb 100644
 +StreamReport.NoOutages="No outages. The stream ran smoothly."
 +StreamReport.Dropped="Lost frames"
 +StreamReport.Frames="%1 frames"
-+StreamReport.Outage.Connection="Connection to Twitch lost, back after %1 s"
-+StreamReport.Outage.Network="Internet too slow: %1 frames lost in %2 s"
-+StreamReport.Outage.Encoder="Encoder overloaded: %1 frames skipped in %2 s"
-+StreamReport.Outage.Render="Graphics card overloaded: %1 frames late in %2 s"
++StreamReport.Outage.Connection="Connection to Twitch lost, back after %1"
++StreamReport.Outage.Network="Internet too slow: %1 s of video missing within %2"
++StreamReport.Outage.Encoder="Encoder overloaded: %1 s of video missing within %2"
 +StreamReport.Outage.Ended="Stream was aborted: %1"
 +StreamReport.NotConnected="Viewers, followers, subs, bits and clips come from Twitch. Connect your account once to see them. Followers and clips can still be loaded for this stream afterwards."
 +StreamReport.Loading="Loading the numbers from Twitch..."
@@ -5716,6 +5772,69 @@ index 3046ec3..1d706fb 100644
 +BestSettings.Row.Dynamic="Lower bitrate on a bad connection"
 +BestSettings.Row.Mode="Output mode"
 +StudioUpdater.Installing="Installing the update. STREAMCORE STUDIO then starts by itself."
++StreamReport.Outage.Computer="Computer overloaded: %1 s of video missing within %2"
++StreamReport.Outage.NotBack="Connection to Twitch lost and not back until the end (%1)"
++StreamReport.Seconds="%1 seconds"
++StreamReport.Minutes="%1 minutes"
++StreamReport.Rating.VeryGood="Very good: %1 % of the pictures arrived"
++StreamReport.Rating.Good="Good: %1 % of the pictures arrived"
++StreamReport.Rating.Fair="Fair: only %1 % of the pictures arrived"
++StreamReport.Rating.Bad="Bad: only %1 % of the pictures arrived"
++StreamReport.Worst="The worst moments"
++StreamReport.AllOutages="All noticeable outages"
++StreamReport.Tiny="Tiny dropouts that hardly anybody sees: %1, together %2 s"
++StreamReport.Tip="Tip: %1"
++StreamReport.Tip.Computer="Limit the FPS of the game to 60 or lower its graphics settings."
++StreamReport.Tip.Encoder="Use a faster encoder preset or stream at a lower resolution."
++StreamReport.Tip.Network="Lower the bitrate a little and pause downloads. A network cable is more stable than Wi-Fi."
++StreamReport.Tip.Connection="Check router and network cable. Sometimes Twitch itself is the cause."
++StreamReport.Unfinished="Interim state: the stream was still running. The program did not end normally."
++StudioHeader.Paused="PAUSED"
++TwitchConnect.SignedIn="You are signed in as %1. Continue with “Create Docks”, or choose “Switch Account” for another channel."
++TwitchConnect.Switch="Switch Account"
++StudioCamera.Menu="Set Up Virtual Camera"
++StudioCamera.Title="Virtual Camera"
++StudioCamera.Text="The virtual camera shows your picture in Discord or Zoom. It has to be registered in Windows once, which asks for your permission.\n\nSet it up now?"
++StudioCamera.Failed="The virtual camera could not be set up. Did you answer the question of Windows with “Yes”?"
++StudioCamera.Restart="The virtual camera is set up. The program has to restart before it appears.\n\nRestart now?"
++StudioCamera.Later="The virtual camera is set up and appears after the next start."
++StudioPriority.Menu="Priority on the Graphics Card"
++StudioPriority.Title="Priority on the Graphics Card"
++StudioPriority.Text="Your stream then goes before the game and stutters less. The game may lose a few FPS.\n\nWindows only allows this for programs that run as administrator, so it will ask for your permission at every start.\n\nSwitch it on and restart?"
++StudioPriority.Off="The priority is off from the next start on."
++StudioPriority.Later="The priority applies from the next start on."
+diff --git a/frontend/data/studio-camera.cmd b/frontend/data/studio-camera.cmd
+new file mode 100644
+index 0000000..353349b
+--- /dev/null
++++ b/frontend/data/studio-camera.cmd
+@@ -0,0 +1,26 @@
++@echo off
++rem Registers the virtual camera in Windows (install) or removes it again (uninstall). Needs an administrator.
++setlocal
++set "SYS=%SystemRoot%\System32"
++set "SRC=%~dp0..\..\core\win-dshow\data"
++rem A copy, so that the program can be updated while another program shows the camera
++set "DIR=%ProgramFiles%\STREAMCORE STUDIO Camera"
++set "KEY=HKLM\SOFTWARE\Classes\CLSID\{7C1E5B32-4D0A-4E5F-9B7A-52D86E1F03A4}\InprocServer32"
++
++if /i "%~1"=="uninstall" goto uninstall
++
++if not exist "%SRC%\obs-virtualcam-module64.dll" exit /b 1
++if not exist "%DIR%" mkdir "%DIR%"
++for %%F in (obs-virtualcam-module32.dll obs-virtualcam-module64.dll placeholder.png) do copy /y "%SRC%\%%F" "%DIR%\" >nul
++if not exist "%DIR%\obs-virtualcam-module64.dll" exit /b 1
++"%SYS%\regsvr32.exe" /i /s "%DIR%\obs-virtualcam-module32.dll"
++"%SYS%\regsvr32.exe" /i /s "%DIR%\obs-virtualcam-module64.dll"
++"%SYS%\reg.exe" query "%KEY%" >nul 2>nul
++exit /b %ERRORLEVEL%
++
++:uninstall
++if not exist "%DIR%" exit /b 0
++"%SYS%\regsvr32.exe" /u /s "%DIR%\obs-virtualcam-module32.dll"
++"%SYS%\regsvr32.exe" /u /s "%DIR%\obs-virtualcam-module64.dll"
++rmdir /s /q "%DIR%"
++exit /b 0
 diff --git a/frontend/data/themes/Neon/checkbox_checked.svg b/frontend/data/themes/Neon/checkbox_checked.svg
 new file mode 100644
 index 0000000..47cde74
@@ -7646,10 +7765,10 @@ index 74b3e58..4efafa7 100644
  
 diff --git a/frontend/dialogs/StreamReportDialog.cpp b/frontend/dialogs/StreamReportDialog.cpp
 new file mode 100644
-index 0000000..3889768
+index 0000000..9ada8e1
 --- /dev/null
 +++ b/frontend/dialogs/StreamReportDialog.cpp
-@@ -0,0 +1,191 @@
+@@ -0,0 +1,207 @@
 +#include "StreamReportDialog.hpp"
 +
 +#include <OBSApp.hpp>
@@ -7677,7 +7796,7 @@ index 0000000..3889768
 +	setAttribute(Qt::WA_DeleteOnClose);
 +	resize(760, 640);
 +
-+	QLabel *title = new QLabel(QTStr("StreamReport.Heading"), this);
++	title = new QLabel(QTStr("StreamReport.Heading"), this);
 +	title->setObjectName("streamReportTitle");
 +	subtitle = new QLabel(this);
 +	subtitle->setObjectName("streamReportSubtitle");
@@ -7769,6 +7888,7 @@ index 0000000..3889768
 +				  .arg(data.start.toString("HH:mm"))
 +				  .arg(data.end.toString("HH:mm")));
 +
++	title->setText(data.rating());
 +	setTile(Duration, data.duration());
 +	if (ready && twitch.samples) {
 +		setTile(Viewers, locale.toString(twitch.averageViewers, 'f', 1),
@@ -7786,10 +7906,11 @@ index 0000000..3889768
 +		setTile(Bits, unknown);
 +	}
 +	setTile(Clips, ready && twitch.clipsKnown ? QString::number(twitch.clips.size()) : unknown);
-+	setTile(Outages, QString::number(data.outages.size()));
++	const QList<StreamOutage> visible = data.noticeable();
++	setTile(Outages, QString::number(visible.size()));
 +	setTile(Dropped,
-+		locale.toString(data.totalFrames ? 100.0 * data.droppedFrames / data.totalFrames : 0.0, 'f', 2) + " %",
-+		QTStr("StreamReport.Frames").arg(data.droppedFrames));
++		locale.toString(100.0 - data.arrived(), 'f', 2) + " %",
++		QTStr("StreamReport.Frames").arg(qRound(data.lostFrames())));
 +
 +	QString message;
 +	if (!data.twitchConnected) {
@@ -7809,12 +7930,26 @@ index 0000000..3889768
 +	QString html;
 +	auto heading = [&html](const char *name) { html += "<h3>" + QTStr(name).toHtmlEscaped() + "</h3>"; };
 +
-+	heading("StreamReport.Outages");
-+	if (data.outages.isEmpty()) {
++	auto line = [](const StreamOutage &outage) {
++		return "<b>" + outage.time.toString("HH:mm") + "</b>&nbsp;&nbsp;" + outage.text().toHtmlEscaped();
++	};
++	const QList<StreamOutage> top = data.worst();
++	heading(top.isEmpty() ? "StreamReport.Outages" : "StreamReport.Worst");
++	if (top.isEmpty()) {
 +		html += "<p>" + QTStr("StreamReport.NoOutages").toHtmlEscaped() + "</p>";
 +	}
-+	for (const StreamOutage &outage : data.outages) {
-+		html += "<p>" + outage.time.toString("HH:mm:ss") + "&nbsp;&nbsp;" + outage.text.toHtmlEscaped() + "</p>";
++	for (const StreamOutage &outage : top) {
++		html += "<p>" + line(outage) + "<br><span style=\"color:#19D3F3\">" +
++			QTStr("StreamReport.Tip").arg(outage.tip()).toHtmlEscaped() + "</span></p>";
++	}
++	if (visible.size() > top.size()) {
++		heading("StreamReport.AllOutages");
++		for (const StreamOutage &outage : visible) {
++			html += "<p>" + line(outage) + "</p>";
++		}
++	}
++	if (const QString tiny = data.tinyText(); !tiny.isEmpty()) {
++		html += "<p>" + tiny.toHtmlEscaped() + "</p>";
 +	}
 +
 +	if (!twitch.clips.isEmpty()) {
@@ -7843,10 +7978,10 @@ index 0000000..3889768
 +}
 diff --git a/frontend/dialogs/StreamReportDialog.hpp b/frontend/dialogs/StreamReportDialog.hpp
 new file mode 100644
-index 0000000..cfedc26
+index 0000000..7f382df
 --- /dev/null
 +++ b/frontend/dialogs/StreamReportDialog.hpp
-@@ -0,0 +1,32 @@
+@@ -0,0 +1,33 @@
 +#pragma once
 +
 +#include <utility/StreamReport.hpp>
@@ -7864,6 +7999,7 @@ index 0000000..cfedc26
 +	enum Tile { Duration, Viewers, Followers, Subs, Bits, Clips, Outages, Dropped, TileCount };
 +
 +	StreamReportData data;
++	QLabel *title;
 +	QLabel *subtitle;
 +	QLabel *values[TileCount];
 +	QLabel *details[TileCount];
@@ -7881,10 +8017,10 @@ index 0000000..cfedc26
 +};
 diff --git a/frontend/dialogs/TwitchConnect.cpp b/frontend/dialogs/TwitchConnect.cpp
 new file mode 100644
-index 0000000..cf15a36
+index 0000000..49150a4
 --- /dev/null
 +++ b/frontend/dialogs/TwitchConnect.cpp
-@@ -0,0 +1,118 @@
+@@ -0,0 +1,170 @@
 +#include "TwitchConnect.hpp"
 +
 +#include <OBSApp.hpp>
@@ -7907,11 +8043,27 @@ index 0000000..cf15a36
 +/* Only checks whether a session exists, its value never leaves the page. */
 +constexpr const char *kFindNameScript = R"((function() {
 +	if (!/(^|\.)twitch\.tv$/.test(location.hostname)) return;
-+	if (!/(?:^|; )auth-token=/.test(document.cookie)) return;
++	if (!/(?:^|; )auth-token=/.test(document.cookie)) {
++		document.title = 'streamcore-studio:signed-out';
++		return;
++	}
 +	var path = location.pathname.match(/^\/u\/([A-Za-z0-9_]+)(?:\/|$)/);
 +	var cookie = document.cookie.match(/(?:^|; )login=([A-Za-z0-9_]+)/);
 +	var name = (path && path[1]) || (cookie && cookie[1]);
 +	if (name) document.title = 'streamcore-studio:twitch:' + name;
++})();)";
++
++const QString kSignedOut = QStringLiteral("streamcore-studio:signed-out");
++
++/* Ends the session in this program only */
++constexpr const char *kSignOutScript = R"((function() {
++	if (!/(^|\.)twitch\.tv$/.test(location.hostname)) return;
++	['auth-token', 'login', 'name', 'persistent', 'twilight-user', 'last_login'].forEach(function(name) {
++		['; domain=.twitch.tv', ''].forEach(function(domain) {
++			document.cookie = name + '=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT' + domain;
++		});
++	});
++	location.href = 'https://www.twitch.tv/login';
 +})();)";
 +
 +constexpr const char *kDarkScript = "if (/(^|\\.)twitch\\.tv$/.test(location.hostname))"
@@ -7939,7 +8091,7 @@ index 0000000..cf15a36
 +	cefWidget->allowAllPopups(true);
 +	cefWidget->setStartupScript(kDarkScript);
 +
-+	QLabel *info = new QLabel(QTStr("TwitchConnect.Info"), this);
++	info = new QLabel(QTStr("TwitchConnect.Info"), this);
 +	info->setWordWrap(true);
 +
 +	nameEdit = new QLineEdit(this);
@@ -7955,7 +8107,13 @@ index 0000000..cf15a36
 +	QHBoxLayout *bottom = new QHBoxLayout();
 +	bottom->addWidget(new QLabel(QTStr("TwitchConnect.Manual"), this));
 +	bottom->addWidget(nameEdit, 1);
++	switchButton = new QPushButton(QTStr("TwitchConnect.Switch"), this);
++	switchButton->setAutoDefault(false);
++	switchButton->setVisible(false);
++	connect(switchButton, &QPushButton::clicked, this, &TwitchConnect::switchAccount);
++
 +	bottom->addWidget(create);
++	bottom->addWidget(switchButton);
 +	bottom->addWidget(cancel);
 +
 +	QVBoxLayout *layout = new QVBoxLayout(this);
@@ -7972,7 +8130,9 @@ index 0000000..cf15a36
 +		cefWidget, &QCefWidget::titleChanged, this,
 +		[this](const QString &title) {
 +			if (title.startsWith(kTitlePrefix)) {
-+				finish(title.mid(kTitlePrefix.size()));
++				nameFound(title.mid(kTitlePrefix.size()));
++			} else if (title == kSignedOut) {
++				wasSignedOut = true;
 +			}
 +		},
 +		Qt::QueuedConnection);
@@ -7980,6 +8140,34 @@ index 0000000..cf15a36
 +	pollTimer = new QTimer(this);
 +	connect(pollTimer, &QTimer::timeout, this, [this]() { cefWidget->executeJavaScript(kFindNameScript); });
 +	pollTimer->start(1500);
++}
++
++/* Closes by itself after signing in. Who is signed in already may want to change the account instead. */
++void TwitchConnect::nameFound(const QString &name)
++{
++	if (wasSignedOut) {
++		finish(name);
++		return;
++	}
++	if (!isChannelName(name) || !signedInName.isEmpty()) {
++		return;
++	}
++	signedInName = name.toLower();
++	nameEdit->setText(name);
++	info->setText(QTStr("TwitchConnect.SignedIn").arg(name));
++	switchButton->setVisible(true);
++}
++
++void TwitchConnect::switchAccount()
++{
++	switchButton->setVisible(false);
++	nameEdit->clear();
++	info->setText(QTStr("TwitchConnect.Info"));
++	wasSignedOut = true;
++	pollTimer->stop();
++	cefWidget->executeJavaScript(kSignOutScript);
++	/* The page needs a moment, the old session must not be taken for the new one */
++	QTimer::singleShot(3000, pollTimer, [this]() { pollTimer->start(1500); });
 +}
 +
 +void TwitchConnect::finish(const QString &name)
@@ -8005,17 +8193,19 @@ index 0000000..cf15a36
 +}
 diff --git a/frontend/dialogs/TwitchConnect.hpp b/frontend/dialogs/TwitchConnect.hpp
 new file mode 100644
-index 0000000..9457397
+index 0000000..aedf039
 --- /dev/null
 +++ b/frontend/dialogs/TwitchConnect.hpp
-@@ -0,0 +1,27 @@
+@@ -0,0 +1,37 @@
 +#pragma once
 +
 +#include <QDialog>
 +#include <QString>
 +
 +class QCefWidget;
++class QLabel;
 +class QLineEdit;
++class QPushButton;
 +class QTimer;
 +
 +/* Signs in to Twitch in an embedded browser page and finds out the channel name, so that the
@@ -8024,8 +8214,14 @@ index 0000000..9457397
 +	QCefWidget *cefWidget = nullptr;
 +	QLineEdit *nameEdit = nullptr;
 +	QTimer *pollTimer = nullptr;
++	QLabel *info = nullptr;
++	QPushButton *switchButton = nullptr;
 +	QString channelName;
++	QString signedInName;
++	bool wasSignedOut = false;
 +
++	void nameFound(const QString &name);
++	void switchAccount();
 +	void finish(const QString &name);
 +
 +public:
@@ -8033,6 +8229,8 @@ index 0000000..9457397
 +
 +	bool valid() const { return cefWidget != nullptr; }
 +	const QString &name() const { return channelName; }
++	/* Set when the user changed to another account */
++	QString previousName() const { return wasSignedOut ? signedInName : QString(); }
 +
 +	void done(int result) override;
 +};
@@ -25471,18 +25669,19 @@ index 4c2f257..9ac1241 100644
  void OBSImporter::importCollections()
  {
 diff --git a/frontend/obs-main.cpp b/frontend/obs-main.cpp
-index 96248b4..c314a68 100644
+index 96248b4..077c4b8 100644
 --- a/frontend/obs-main.cpp
 +++ b/frontend/obs-main.cpp
-@@ -21,6 +21,7 @@
+@@ -21,6 +21,8 @@
  #ifdef __APPLE__
  #include <dialogs/OBSPermissions.hpp>
  #endif
++#include <utility/StudioElevation.hpp>
 +#include <utility/StudioMigration.hpp>
  #include <utility/BaseLexer.hpp>
  #include <utility/OBSTranslator.hpp>
  #include <utility/platform.hpp>
-@@ -72,7 +73,8 @@ bool opt_start_virtualcam = false;
+@@ -72,7 +74,8 @@ bool opt_start_virtualcam = false;
  bool opt_minimize_tray = false;
  bool opt_allow_opengl = false;
  bool opt_always_on_top = false;
@@ -25492,7 +25691,7 @@ index 96248b4..c314a68 100644
  bool opt_disable_missing_files_check = false;
  string opt_starting_collection;
  string opt_starting_profile;
-@@ -397,10 +399,10 @@ static void create_log_file(fstream &logFile)
+@@ -397,10 +400,10 @@ static void create_log_file(fstream &logFile)
  {
  	stringstream dst;
  
@@ -25505,7 +25704,7 @@ index 96248b4..c314a68 100644
  
  	BPtr<char> path(GetAppConfigPathPtr(dst.str().c_str()));
  
-@@ -413,7 +415,7 @@ static void create_log_file(fstream &logFile)
+@@ -413,7 +416,7 @@ static void create_log_file(fstream &logFile)
  #endif
  
  	if (logFile.is_open()) {
@@ -25514,7 +25713,7 @@ index 96248b4..c314a68 100644
  		base_set_log_handler(do_log, &logFile);
  	} else {
  		blog(LOG_ERROR, "Failed to open log file");
-@@ -455,7 +457,7 @@ static void SaveProfilerData(const ProfilerSnapshot &snap)
+@@ -455,7 +458,7 @@ static void SaveProfilerData(const ProfilerSnapshot &snap)
  
  #define LITERAL_SIZE(x) x, (sizeof(x) - 1)
  	ostringstream dst;
@@ -25523,7 +25722,7 @@ index 96248b4..c314a68 100644
  	dst.write(currentLogFile.c_str(), pos);
  	dst.write(LITERAL_SIZE(".csv.gz"));
  #undef LITERAL_SIZE
-@@ -542,11 +544,14 @@ static int run_program(fstream &logFile, int argc, char *argv[])
+@@ -542,11 +545,14 @@ static int run_program(fstream &logFile, int argc, char *argv[])
  		QFontDatabase::addApplicationFont(":/fonts/OpenSans-Regular.ttf");
  		QFontDatabase::addApplicationFont(":/fonts/OpenSans-Bold.ttf");
  		QFontDatabase::addApplicationFont(":/fonts/OpenSans-Italic.ttf");
@@ -25539,7 +25738,7 @@ index 96248b4..c314a68 100644
  
  		OBSTranslator translator;
  		program.installTranslator(&translator);
-@@ -718,7 +723,7 @@ static int run_program(fstream &logFile, int argc, char *argv[])
+@@ -718,7 +724,7 @@ static int run_program(fstream &logFile, int argc, char *argv[])
  #ifdef _WIN32
  
  #define CRASH_MESSAGE                                                      \
@@ -25548,7 +25747,7 @@ index 96248b4..c314a68 100644
  	"to the clipboard? The crash log will still be saved to:\n\n%s"
  
  static void main_crash_handler(const char *format, va_list args, void * /* param */)
-@@ -728,7 +733,7 @@ static void main_crash_handler(const char *format, va_list args, void * /* param
+@@ -728,7 +734,7 @@ static void main_crash_handler(const char *format, va_list args, void * /* param
  	vsnprintf(text, MAX_CRASH_REPORT_SIZE, format, args);
  	text[MAX_CRASH_REPORT_SIZE - 1] = 0;
  
@@ -25557,7 +25756,7 @@ index 96248b4..c314a68 100644
  
  	delete_oldest_file(true, crashFilePath.c_str());
  
-@@ -765,7 +770,7 @@ static void main_crash_handler(const char *format, va_list args, void * /* param
+@@ -765,7 +771,7 @@ static void main_crash_handler(const char *format, va_list args, void * /* param
  
  	string finalMessage = string(message_buffer.get(), message_buffer.get() + size);
  
@@ -25566,7 +25765,7 @@ index 96248b4..c314a68 100644
  
  	if (ret == IDYES) {
  		size_t len = strlen(text);
-@@ -824,7 +829,7 @@ static inline bool arg_is(const char *arg, const char *long_form, const char *sh
+@@ -824,7 +830,7 @@ static inline bool arg_is(const char *arg, const char *long_form, const char *sh
  
  #ifdef _WIN32
  static constexpr char vcRunErrorTitle[] = "Outdated Visual C++ Runtime";
@@ -25575,7 +25774,18 @@ index 96248b4..c314a68 100644
  					"Redistributables.\n\nYou will now be directed to the download page.";
  static constexpr char vcRunInstallerUrl[] = "https://obsproject.com/visual-studio-2022-runtimes";
  
-@@ -1061,7 +1066,7 @@ int main(int argc, char *argv[])
+@@ -926,6 +932,10 @@ int main(int argc, char *argv[])
+ 		return 1;
+ 	}
+ 
++	if (StudioElevation::relaunch(argc, argv)) {
++		return 0;
++	}
++
+ 	// Try to keep this as early as possible
+ 	install_dll_blocklist_hook();
+ 
+@@ -1061,7 +1071,7 @@ int main(int argc, char *argv[])
  			exit(0);
  
  		} else if (arg_is(argv[i], "--version", "-V")) {
@@ -25584,7 +25794,7 @@ index 96248b4..c314a68 100644
  			exit(0);
  		}
  	}
-@@ -1087,6 +1092,8 @@ int main(int argc, char *argv[])
+@@ -1087,6 +1097,8 @@ int main(int argc, char *argv[])
  
  	fstream logFile;
  
@@ -25714,10 +25924,10 @@ index 3af5b8d..bcb7f96 100644
  
 diff --git a/frontend/utility/StreamReport.cpp b/frontend/utility/StreamReport.cpp
 new file mode 100644
-index 0000000..a860dc9
+index 0000000..2192930
 --- /dev/null
 +++ b/frontend/utility/StreamReport.cpp
-@@ -0,0 +1,362 @@
+@@ -0,0 +1,533 @@
 +#include "StreamReport.hpp"
 +
 +#include <OBSApp.hpp>
@@ -25734,6 +25944,7 @@ index 0000000..a860dc9
 +#include <QFileInfo>
 +#include <QSaveFile>
 +#include <QTimer>
++#include <QtMath>
 +
 +#include <algorithm>
 +
@@ -25747,6 +25958,9 @@ index 0000000..a860dc9
 +constexpr int kQuietSeconds = 60;
 +/* How long closing the program may wait for the numbers from Twitch */
 +constexpr int kCloseWaitMs = 5000;
++/* A crash loses no more than this */
++constexpr int kSaveSeconds = 120;
++constexpr int kWorstCount = 3;
 +
 +QString formatSeconds(qint64 seconds)
 +{
@@ -25756,6 +25970,105 @@ index 0000000..a860dc9
 +		.arg(seconds % 60, 2, 10, QChar('0'));
 +}
 +} // namespace
++
++QString StreamOutage::text() const
++{
++	const QLocale locale;
++	const QString lost = locale.toString(missing, 'f', missing < 10.0 ? 1 : 0);
++	const QString span = seconds < 90 ? QTStr("StreamReport.Seconds").arg(seconds)
++					  : QTStr("StreamReport.Minutes").arg(qRound(seconds / 60.0));
++	switch (cause) {
++	case Computer:
++		return QTStr("StreamReport.Outage.Computer").arg(lost, span);
++	case Encoder:
++		return QTStr("StreamReport.Outage.Encoder").arg(lost, span);
++	case Network:
++		return QTStr("StreamReport.Outage.Network").arg(lost, span);
++	case Connection:
++		return error.isEmpty() ? QTStr("StreamReport.Outage.Connection").arg(span)
++				       : QTStr("StreamReport.Outage.NotBack").arg(span);
++	case Ended:
++		break;
++	}
++	return QTStr("StreamReport.Outage.Ended").arg(error);
++}
++
++QString StreamOutage::tip() const
++{
++	switch (cause) {
++	case Computer:
++		return QTStr("StreamReport.Tip.Computer");
++	case Encoder:
++		return QTStr("StreamReport.Tip.Encoder");
++	case Network:
++		return QTStr("StreamReport.Tip.Network");
++	default:
++		return QTStr("StreamReport.Tip.Connection");
++	}
++}
++
++double StreamReportData::lostFrames() const
++{
++	double lost = double(droppedFrames) + lateFrames;
++	for (const StreamOutage &outage : outages) {
++		if (outage.cause == StreamOutage::Connection) {
++			lost += outage.missing * fps;
++		}
++	}
++	return lost;
++}
++
++double StreamReportData::arrived() const
++{
++	return qBound(0.0, 100.0 - 100.0 * lostFrames() / (qMax<qint64>(1, start.secsTo(end)) * fps), 100.0);
++}
++
++QString StreamReportData::rating() const
++{
++	const double share = arrived();
++	const char *name = share >= 99.5   ? "StreamReport.Rating.VeryGood"
++			   : share >= 98.0 ? "StreamReport.Rating.Good"
++			   : share >= 95.0 ? "StreamReport.Rating.Fair"
++					   : "StreamReport.Rating.Bad";
++	/* Never rounded up to 100, that would hide the losses */
++	const double shown = share < 100.0 ? qMin(99.9, qFloor(share * 10.0) / 10.0) : 100.0;
++	return QTStr(name).arg(QLocale().toString(shown, 'f', share < 100.0 ? 1 : 0));
++}
++
++QList<StreamOutage> StreamReportData::noticeable() const
++{
++	QList<StreamOutage> result;
++	for (const StreamOutage &outage : outages) {
++		if (!outage.tiny()) {
++			result << outage;
++		}
++	}
++	return result;
++}
++
++QList<StreamOutage> StreamReportData::worst() const
++{
++	QList<StreamOutage> result = noticeable();
++	std::stable_sort(result.begin(), result.end(), [](const StreamOutage &a, const StreamOutage &b) {
++		const bool endedA = a.cause == StreamOutage::Ended;
++		const bool endedB = b.cause == StreamOutage::Ended;
++		return endedA != endedB ? endedA : a.missing > b.missing;
++	});
++	return result.mid(0, kWorstCount);
++}
++
++QString StreamReportData::tinyText() const
++{
++	int count = 0;
++	double missing = 0.0;
++	for (const StreamOutage &outage : outages) {
++		if (outage.tiny()) {
++			count++;
++			missing += outage.missing;
++		}
++	}
++	return count ? QTStr("StreamReport.Tiny").arg(count).arg(QLocale().toString(missing, 'f', 1)) : QString();
++}
 +
 +QString StreamReportData::duration() const
 +{
@@ -25769,6 +26082,10 @@ index 0000000..a860dc9
 +	auto add = [&lines](const char *name, const QString &value) { lines << QTStr(name) + ": " + value; };
 +
 +	lines << QTStr("StreamReport.Title") + " – " + locale.toString(start, QLocale::ShortFormat) << QString();
++	if (unfinished) {
++		lines << QTStr("StreamReport.Unfinished") << QString();
++	}
++	lines << rating() << QString();
 +	add("StreamReport.Duration", duration());
 +
 +	if (twitchConnected && twitch.error.isEmpty() && !twitchPending) {
@@ -25788,17 +26105,31 @@ index 0000000..a860dc9
 +		add("StreamReport.Clips", twitch.clipsKnown ? QString::number(twitch.clips.size()) : unknown);
 +	}
 +
-+	add("StreamReport.Outages", QString::number(outages.size()));
++	const QList<StreamOutage> visible = noticeable();
++	add("StreamReport.Outages", QString::number(visible.size()));
 +	add("StreamReport.Dropped",
 +	    QString("%1 (%2 %)")
-+		    .arg(droppedFrames)
-+		    .arg(locale.toString(totalFrames ? 100.0 * droppedFrames / totalFrames : 0.0, 'f', 2)));
++		    .arg(qRound(lostFrames()))
++		    .arg(locale.toString(100.0 - arrived(), 'f', 2)));
 +
-+	if (!outages.isEmpty()) {
-+		lines << QString() << QTStr("StreamReport.Outages");
-+		for (const StreamOutage &outage : outages) {
-+			lines << "- " + outage.time.toString("HH:mm:ss") + "  " + outage.text;
++	auto line = [](const StreamOutage &outage) {
++		return "- " + outage.time.toString("HH:mm") + "  " + outage.text();
++	};
++	const QList<StreamOutage> top = worst();
++	if (!top.isEmpty()) {
++		lines << QString() << QTStr("StreamReport.Worst");
++		for (const StreamOutage &outage : top) {
++			lines << line(outage) << "  " + QTStr("StreamReport.Tip").arg(outage.tip());
 +		}
++	}
++	if (visible.size() > top.size()) {
++		lines << QString() << QTStr("StreamReport.AllOutages");
++		for (const StreamOutage &outage : visible) {
++			lines << line(outage);
++		}
++	}
++	if (const QString tiny = tinyText(); !tiny.isEmpty()) {
++		lines << QString() << tiny;
 +	}
 +	if (!twitch.clips.isEmpty()) {
 +		lines << QString() << QTStr("StreamReport.Clips");
@@ -25833,13 +26164,15 @@ index 0000000..a860dc9
 +		if (twitch) {
 +			data.twitchPending = true;
 +			twitch->finish(data.end);
-+			const QDeadlineTimer deadline(kCloseWaitMs);
-+			while (data.twitchPending && !deadline.hasExpired()) {
-+				QThread::msleep(20);
-+				QCoreApplication::sendPostedEvents(this, QEvent::MetaCall);
-+			}
 +		}
-+		save();
++		save(data);
++	}
++
++	/* Also when the stream has only just ended, the report is saved again with the numbers */
++	const QDeadlineTimer deadline(kCloseWaitMs);
++	while (twitch && data.twitchPending && !deadline.hasExpired()) {
++		QThread::msleep(20);
++		QCoreApplication::sendPostedEvents(this, QEvent::MetaCall);
 +	}
 +
 +	const QList<TwitchStats *> threads = findChildren<TwitchStats *>(Qt::FindDirectChildrenOnly);
@@ -25849,8 +26182,6 @@ index 0000000..a860dc9
 +	for (TwitchStats *stats : threads) {
 +		stats->wait();
 +	}
-+	/* Stores a sign-in that has just been renewed, the old one is no longer valid */
-+	QCoreApplication::sendPostedEvents(this, QEvent::MetaCall);
 +}
 +
 +QString StreamReport::folder()
@@ -25879,19 +26210,13 @@ index 0000000..a860dc9
 +	}
 +
 +	TwitchStats *stats = new TwitchStats(credentials, data.start, this);
-+	connect(stats, &TwitchStats::credentialsChanged, this,
-+		[this, stats](const TwitchCredentials &changed) {
-+			if (stats == twitch) {
-+				changed.save();
-+			}
-+		});
 +	connect(stats, &TwitchStats::resultReady, this, [this, stats](const TwitchNumbers &numbers) {
 +		if (stats != twitch) {
 +			return;
 +		}
 +		data.twitch = numbers;
 +		data.twitchPending = false;
-+		save();
++		save(data);
 +		if (dialog) {
 +			dialog->setData(data);
 +		}
@@ -25913,16 +26238,21 @@ index 0000000..a860dc9
 +	disconnectedSince = {};
 +	output = obs_output_get_weak_output(streamOutput);
 +
-+	for (Watch *watch : {&network, &encoder, &render}) {
++	obs_video_info video = {};
++	if (obs_get_video_info(&video) && video.fps_den) {
++		data.fps = double(video.fps_num) / video.fps_den;
++	}
++	samples = 0;
++	for (Watch *watch : {&network, &computer}) {
 +		watch->lost = 0;
++		watch->drawnLate = 0;
 +		watch->since = {};
 +	}
 +	network.lastLost = obs_output_get_frames_dropped(streamOutput);
 +	network.lastTotal = obs_output_get_total_frames(streamOutput);
-+	encoder.lastLost = video_output_get_skipped_frames(obs_get_video());
-+	encoder.lastTotal = video_output_get_total_frames(obs_get_video());
-+	render.lastLost = obs_get_lagged_frames();
-+	render.lastTotal = obs_get_total_frames();
++	computer.lastLost = video_output_get_skipped_frames(obs_get_video());
++	computer.lastTotal = video_output_get_total_frames(obs_get_video());
++	lastLagged = obs_get_lagged_frames();
 +
 +	signal_handler_t *handler = obs_output_get_signal_handler(streamOutput);
 +	signalHandlers.emplace_back(
@@ -25945,10 +26275,10 @@ index 0000000..a860dc9
 +	timer->start();
 +}
 +
-+void StreamReport::check(Watch &watch, int lost, int total)
++void StreamReport::check(Watch &watch, int lost, int total, int drawnLate)
 +{
 +	/* The counters start again at zero after a reconnect */
-+	const int lostNow = lost >= watch.lastLost ? lost - watch.lastLost : lost;
++	int lostNow = lost >= watch.lastLost ? lost - watch.lastLost : lost;
 +	const int totalNow = total >= watch.lastTotal ? total - watch.lastTotal : total;
 +	watch.lastLost = lost;
 +	watch.lastTotal = total;
@@ -25956,6 +26286,9 @@ index 0000000..a860dc9
 +	if (&watch == &network) {
 +		data.droppedFrames += lostNow;
 +		data.totalFrames += totalNow;
++	} else {
++		lostNow = qMax(lostNow, drawnLate);
++		data.lateFrames += lostNow;
 +	}
 +
 +	if (lostNow > 0 && totalNow > 0 && double(lostNow) / totalNow >= kOutageShare) {
@@ -25963,20 +26296,33 @@ index 0000000..a860dc9
 +			watch.since = QDateTime::currentDateTime().addSecs(-kSampleSeconds);
 +		}
 +		watch.lost += lostNow;
++		watch.drawnLate += drawnLate;
 +		watch.last = QDateTime::currentDateTime();
 +	} else if (watch.since.isValid() && watch.last.secsTo(QDateTime::currentDateTime()) >= kQuietSeconds) {
 +		close(watch);
 +	}
 +}
 +
++StreamOutage StreamReport::outageOf(const Watch &watch) const
++{
++	StreamOutage outage;
++	/* Drawn in time, but not encoded in time */
++	const bool encoderOnly = &watch == &computer && watch.drawnLate * 2 < watch.lost;
++	outage.cause = encoderOnly ? StreamOutage::Encoder : watch.cause;
++	outage.time = watch.since;
++	outage.seconds = static_cast<int>(watch.since.secsTo(watch.last));
++	outage.missing = watch.lost / data.fps;
++	return outage;
++}
++
 +void StreamReport::close(Watch &watch)
 +{
 +	if (watch.since.isValid()) {
-+		const int seconds = static_cast<int>(watch.since.secsTo(watch.last));
-+		data.outages << StreamOutage{watch.since, seconds, QTStr(watch.text).arg(watch.lost).arg(seconds)};
++		data.outages << outageOf(watch);
 +	}
 +	watch.since = {};
 +	watch.lost = 0;
++	watch.drawnLate = 0;
 +}
 +
 +void StreamReport::sample()
@@ -25985,11 +26331,45 @@ index 0000000..a860dc9
 +	if (streamOutput && !disconnectedSince.isValid()) {
 +		check(network, obs_output_get_frames_dropped(streamOutput), obs_output_get_total_frames(streamOutput));
 +	}
-+	check(encoder, video_output_get_skipped_frames(obs_get_video()), video_output_get_total_frames(obs_get_video()));
-+	check(render, obs_get_lagged_frames(), obs_get_total_frames());
++
++	const int lagged = obs_get_lagged_frames();
++	const int laggedNow = lagged >= lastLagged ? lagged - lastLagged : lagged;
++	lastLagged = lagged;
++	check(computer, video_output_get_skipped_frames(obs_get_video()), video_output_get_total_frames(obs_get_video()),
++	      laggedNow);
++
++	if (timer->isActive() && ++samples % (kSaveSeconds / kSampleSeconds) == 0) {
++		saveUnfinished();
++	}
 +}
 +
-+void StreamReport::setDisconnected(bool disconnected)
++/* Replaced by the complete report when the stream ends normally */
++void StreamReport::saveUnfinished() const
++{
++	StreamReportData current = data;
++	current.end = QDateTime::currentDateTime();
++	current.unfinished = true;
++	current.twitchPending = true;
++	for (const Watch *watch : {&network, &computer}) {
++		if (watch->since.isValid()) {
++			current.outages << outageOf(*watch);
++		}
++	}
++	save(current);
++}
++
++void StreamReport::addConnectionOutage(bool returned)
++{
++	StreamOutage outage;
++	outage.cause = StreamOutage::Connection;
++	outage.time = disconnectedSince;
++	outage.seconds = static_cast<int>(disconnectedSince.secsTo(QDateTime::currentDateTime()));
++	outage.missing = outage.seconds;
++	outage.error = returned ? QString() : QStringLiteral("-");
++	data.outages << outage;
++}
++
++void StreamReport::setDisconnected(bool disconnected, bool returned)
 +{
 +	if (!running) {
 +		return;
@@ -26000,9 +26380,7 @@ index 0000000..a860dc9
 +			disconnectedSince = QDateTime::currentDateTime();
 +		}
 +	} else if (disconnectedSince.isValid()) {
-+		const int seconds = static_cast<int>(disconnectedSince.secsTo(QDateTime::currentDateTime()));
-+		data.outages << StreamOutage{disconnectedSince, seconds,
-+					     QTStr("StreamReport.Outage.Connection").arg(seconds)};
++		addConnectionOutage(returned);
 +		disconnectedSince = {};
 +	}
 +}
@@ -26011,10 +26389,9 @@ index 0000000..a860dc9
 +{
 +	timer->stop();
 +	sample();
-+	setDisconnected(false);
++	setDisconnected(false, false);
 +	close(network);
-+	close(encoder);
-+	close(render);
++	close(computer);
 +
 +	running = false;
 +	signalHandlers.clear();
@@ -26033,14 +26410,18 @@ index 0000000..a860dc9
 +
 +	stopCollecting();
 +	if (!error.isEmpty()) {
-+		data.outages << StreamOutage{data.end, 0, QTStr("StreamReport.Outage.Ended").arg(error.simplified())};
++		StreamOutage outage;
++		outage.cause = StreamOutage::Ended;
++		outage.time = data.end;
++		outage.error = error.simplified();
++		data.outages << outage;
 +	}
 +
 +	if (twitch) {
 +		data.twitchPending = true;
 +		twitch->finish(data.end);
 +	}
-+	save();
++	save(data);
 +
 +	delete dialog;
 +	dialog = new StreamReportDialog(this, OBSBasic::Get());
@@ -26072,20 +26453,20 @@ index 0000000..a860dc9
 +	}
 +}
 +
-+void StreamReport::save() const
++void StreamReport::save(const StreamReportData &report)
 +{
-+	QSaveFile file(QDir(folder()).filePath("Stream " + data.start.toString("yyyy-MM-dd HH-mm-ss") + ".txt"));
-+	if (!file.open(QIODevice::WriteOnly) || file.write("\xEF\xBB\xBF" + data.toText().toUtf8()) < 0 ||
++	QSaveFile file(QDir(folder()).filePath("Stream " + report.start.toString("yyyy-MM-dd HH-mm-ss") + ".txt"));
++	if (!file.open(QIODevice::WriteOnly) || file.write("\xEF\xBB\xBF" + report.toText().toUtf8()) < 0 ||
 +	    !file.commit()) {
 +		blog(LOG_WARNING, "[stream-report] Could not save the report");
 +	}
 +}
 diff --git a/frontend/utility/StreamReport.hpp b/frontend/utility/StreamReport.hpp
 new file mode 100644
-index 0000000..a47ea9b
+index 0000000..fd7b4a3
 --- /dev/null
 +++ b/frontend/utility/StreamReport.hpp
-@@ -0,0 +1,82 @@
+@@ -0,0 +1,113 @@
 +#pragma once
 +
 +#include "TwitchStats.hpp"
@@ -26102,9 +26483,20 @@ index 0000000..a47ea9b
 +class StreamReportDialog;
 +
 +struct StreamOutage {
++	enum Cause { Computer, Encoder, Network, Connection, Ended };
++
++	Cause cause = Computer;
 +	QDateTime time;
++	/* From the first to the last lost picture */
 +	int seconds = 0;
-+	QString text;
++	/* How much of the picture was missing altogether */
++	double missing = 0.0;
++	QString error;
++
++	/* Nobody notices a few single pictures */
++	bool tiny() const { return cause != Connection && cause != Ended && missing < 0.5; }
++	QString text() const;
++	QString tip() const;
 +};
 +
 +struct StreamReportData {
@@ -26113,6 +26505,11 @@ index 0000000..a47ea9b
 +	QList<StreamOutage> outages;
 +	int droppedFrames = 0;
 +	int totalFrames = 0;
++	/* Pictures that were drawn or encoded too late */
++	int lateFrames = 0;
++	double fps = 30.0;
++	/* Saved while the stream was still running */
++	bool unfinished = false;
 +	QStringList replays;
 +
 +	bool twitchConnected = false;
@@ -26120,6 +26517,15 @@ index 0000000..a47ea9b
 +	TwitchNumbers twitch;
 +
 +	QString duration() const;
++	/* Share of the pictures that arrived, in percent */
++	double arrived() const;
++	/* Including the time without a connection */
++	double lostFrames() const;
++	QString rating() const;
++	QList<StreamOutage> noticeable() const;
++	QList<StreamOutage> worst() const;
++	/* All tiny outages in one line, empty without any */
++	QString tinyText() const;
 +	QString toText() const;
 +};
 +
@@ -26128,10 +26534,11 @@ index 0000000..a47ea9b
 +	Q_OBJECT
 +
 +	struct Watch {
-+		const char *text;
++		StreamOutage::Cause cause;
 +		int lastLost = 0;
 +		int lastTotal = 0;
 +		int lost = 0;
++		int drawnLate = 0;
 +		QDateTime since;
 +		QDateTime last;
 +	};
@@ -26141,20 +26548,25 @@ index 0000000..a47ea9b
 +	OBSWeakOutputAutoRelease output;
 +	std::vector<OBSSignal> signalHandlers;
 +	QDateTime disconnectedSince;
-+	Watch network{"StreamReport.Outage.Network"};
-+	Watch encoder{"StreamReport.Outage.Encoder"};
-+	Watch render{"StreamReport.Outage.Render"};
++	Watch network{StreamOutage::Network};
++	/* Pictures that are drawn too late are skipped by the encoder too, so both are one problem */
++	Watch computer{StreamOutage::Computer};
++	int lastLagged = 0;
++	int samples = 0;
 +	QTimer *timer;
 +	QPointer<TwitchStats> twitch;
 +	QPointer<StreamReportDialog> dialog;
 +
 +	void sample();
 +	void stopCollecting();
-+	void check(Watch &watch, int lost, int total);
++	void check(Watch &watch, int lost, int total, int drawnLate = 0);
++	StreamOutage outageOf(const Watch &watch) const;
 +	void close(Watch &watch);
-+	void setDisconnected(bool disconnected);
++	void setDisconnected(bool disconnected, bool returned = true);
++	void addConnectionOutage(bool returned);
++	void saveUnfinished() const;
 +	TwitchStats *createTwitch();
-+	void save() const;
++	static void save(const StreamReportData &report);
 +
 +	static void frontendEvent(enum obs_frontend_event event, void *param);
 +
@@ -26168,6 +26580,213 @@ index 0000000..a47ea9b
 +
 +	static QString folder();
 +};
+diff --git a/frontend/utility/StudioElevation.cpp b/frontend/utility/StudioElevation.cpp
+new file mode 100644
+index 0000000..bfed9d4
+--- /dev/null
++++ b/frontend/utility/StudioElevation.cpp
+@@ -0,0 +1,174 @@
++#include "StudioElevation.hpp"
++
++#include <OBSApp.hpp>
++
++#include <qt-wrappers.hpp>
++#include <util/platform.h>
++#include <util/util.hpp>
++
++#include <QDir>
++#include <QEventLoop>
++#include <QFile>
++#include <QTimer>
++
++#include <cstring>
++#include <string>
++
++#ifdef _WIN32
++#include <Windows.h>
++#include <shellapi.h>
++#endif
++
++namespace {
++/* Prevents an endless chain of new processes */
++constexpr const char *kArgument = "--studio-elevated";
++/* A file, because the settings cannot be read yet when the program decides this */
++constexpr const char *kMarker = "streamcore-studio/gpu-priority";
++
++#ifdef _WIN32
++bool tokenInformation(TOKEN_INFORMATION_CLASS kind, void *data, DWORD size)
++{
++	HANDLE token = nullptr;
++	if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) {
++		return false;
++	}
++	DWORD written = 0;
++	const bool success = GetTokenInformation(token, kind, data, size, &written);
++	CloseHandle(token);
++	return success;
++}
++
++HANDLE runElevated(const std::wstring &file, const std::wstring &parameters, int show)
++{
++	SHELLEXECUTEINFOW info = {};
++	info.cbSize = sizeof(info);
++	info.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
++	info.lpVerb = L"runas";
++	info.lpFile = file.c_str();
++	info.lpParameters = parameters.c_str();
++	info.nShow = show;
++	return ShellExecuteExW(&info) ? info.hProcess : nullptr;
++}
++#endif
++} // namespace
++
++namespace StudioElevation {
++
++bool active()
++{
++#ifdef _WIN32
++	TOKEN_ELEVATION elevation = {};
++	return tokenInformation(TokenElevation, &elevation, sizeof(elevation)) && elevation.TokenIsElevated;
++#else
++	return false;
++#endif
++}
++
++bool available()
++{
++#ifdef _WIN32
++	TOKEN_ELEVATION_TYPE type = TokenElevationTypeDefault;
++	if (!tokenInformation(TokenElevationType, &type, sizeof(type))) {
++		return false;
++	}
++	return type == TokenElevationTypeLimited || active();
++#else
++	return false;
++#endif
++}
++
++bool enabled()
++{
++	BPtr<char> path = GetAppConfigPathPtr(kMarker);
++	return path && os_file_exists(path);
++}
++
++void setEnabled(bool enabled)
++{
++	BPtr<char> path = GetAppConfigPathPtr(kMarker);
++	if (enabled) {
++		os_quick_write_utf8_file(path, "1", 1, false);
++	} else {
++		os_unlink(path);
++	}
++}
++
++bool relaunch(int argc, char *argv[])
++{
++#ifdef _WIN32
++	for (int i = 1; i < argc; i++) {
++		if (strcmp(argv[i], kArgument) == 0) {
++			return false;
++		}
++	}
++	if (!enabled() || active() || !available()) {
++		return false;
++	}
++
++	wchar_t file[MAX_PATH] = {};
++	const DWORD length = GetModuleFileNameW(nullptr, file, MAX_PATH);
++	if (!length || length >= MAX_PATH) {
++		return false;
++	}
++
++	/* Everything after the name of the program */
++	const wchar_t *rest = GetCommandLineW();
++	if (*rest == L'"') {
++		rest = wcschr(rest + 1, L'"');
++		rest = rest ? rest + 1 : L"";
++	} else {
++		while (*rest && *rest != L' ') {
++			rest++;
++		}
++	}
++
++	const std::wstring parameters = L"--studio-elevated " + std::wstring(rest);
++	HANDLE process = runElevated(file, parameters, SW_SHOWNORMAL);
++	if (!process) {
++		/* Declined, then it simply starts without */
++		return false;
++	}
++	CloseHandle(process);
++	return true;
++#else
++	UNUSED_PARAMETER(argc);
++	UNUSED_PARAMETER(argv);
++	UNUSED_PARAMETER(kArgument);
++	return false;
++#endif
++}
++
++bool runScript(const QString &path, const QString &argument)
++{
++#ifdef _WIN32
++	const std::wstring command = qEnvironmentVariable("SystemRoot", "C:\\Windows").toStdWString() + L"\\System32\\cmd.exe";
++	const std::wstring parameters =
++		("/d /c \"\"" + QDir::toNativeSeparators(path) + "\" " + argument + "\"").toStdWString();
++	HANDLE process = runElevated(command, parameters, SW_HIDE);
++	if (!process) {
++		return false;
++	}
++
++	/* The window stays alive meanwhile */
++	DWORD code = STILL_ACTIVE;
++	QEventLoop loop;
++	QTimer timer;
++	int rounds = 0;
++	QObject::connect(&timer, &QTimer::timeout, &loop, [&]() {
++		if (WaitForSingleObject(process, 0) == WAIT_OBJECT_0 || ++rounds > 300) {
++			loop.quit();
++		}
++	});
++	timer.start(100);
++	loop.exec(QEventLoop::ExcludeUserInputEvents);
++	GetExitCodeProcess(process, &code);
++	CloseHandle(process);
++	return code == 0;
++#else
++	UNUSED_PARAMETER(path);
++	UNUSED_PARAMETER(argument);
++	return false;
++#endif
++}
++
++} // namespace StudioElevation
+diff --git a/frontend/utility/StudioElevation.hpp b/frontend/utility/StudioElevation.hpp
+new file mode 100644
+index 0000000..a7289fc
+--- /dev/null
++++ b/frontend/utility/StudioElevation.hpp
+@@ -0,0 +1,21 @@
++#pragma once
++
++#include <QString>
++
++/* Starts the program as administrator when the user wants it to go before the game on the graphics card */
++namespace StudioElevation {
++
++/* False when another account would be used, which has other settings */
++bool available();
++/* Whether this process runs as administrator */
++bool active();
++bool enabled();
++void setEnabled(bool enabled);
++
++/* Starts the program again as administrator if wanted. This process has to end when it returns true. */
++bool relaunch(int argc, char *argv[]);
++
++/* Runs a script as administrator and waits for it */
++bool runScript(const QString &path, const QString &argument);
++
++} // namespace StudioElevation
 diff --git a/frontend/utility/StudioMigration.cpp b/frontend/utility/StudioMigration.cpp
 new file mode 100644
 index 0000000..a9350bb
@@ -26265,10 +26884,10 @@ index 0000000..a9ddf9f
 +void MigrateStudioConfig();
 diff --git a/frontend/utility/StudioUpdater.cpp b/frontend/utility/StudioUpdater.cpp
 new file mode 100644
-index 0000000..2c2dc83
+index 0000000..4ca1ab9
 --- /dev/null
 +++ b/frontend/utility/StudioUpdater.cpp
-@@ -0,0 +1,389 @@
+@@ -0,0 +1,397 @@
 +#include "StudioUpdater.hpp"
 +#include "RemoteTextThread.hpp"
 +
@@ -26508,6 +27127,11 @@ index 0000000..2c2dc83
 +
 +void StudioUpdater::download(const Release &release)
 +{
++	/* Checked again before installing, but then the whole download would have been for nothing */
++	if (OBSBasic::Get()->Active()) {
++		fail(QTStr("StudioUpdater.OutputActive"));
++		return;
++	}
 +	if (thread) {
 +		thread->wait();
 +	}
@@ -26638,8 +27262,11 @@ index 0000000..2c2dc83
 +	installer.setArguments({"/d", "/c", QDir::toNativeSeparators(scriptPath)});
 +	installer.setProcessEnvironment(environment);
 +	installer.setWorkingDirectory(QDir::tempPath());
-+	installer.setCreateProcessArgumentsModifier(
-+		[](QProcess::CreateProcessArguments *args) { args->flags |= CREATE_NO_WINDOW; });
++	installer.setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments *args) {
++		args->flags |= CREATE_NO_WINDOW;
++		/* Otherwise files and ports of this program would stay in use after it has been closed */
++		args->inheritHandles = false;
++	});
 +	if (!installer.startDetached()) {
 +		fail(QTStr("Updater.FailedToLaunch"));
 +		return;
@@ -26706,10 +27333,10 @@ index 0000000..0845b15
 +};
 diff --git a/frontend/utility/TwitchStats.cpp b/frontend/utility/TwitchStats.cpp
 new file mode 100644
-index 0000000..25326ec
+index 0000000..be73e1a
 --- /dev/null
 +++ b/frontend/utility/TwitchStats.cpp
-@@ -0,0 +1,445 @@
+@@ -0,0 +1,466 @@
 +#include "TwitchStats.hpp"
 +#include "RemoteTextThread.hpp"
 +
@@ -26763,6 +27390,12 @@ index 0000000..25326ec
 +	config_set_string(config, kSection, "AccessToken", accessToken.c_str());
 +	config_set_string(config, kSection, "RefreshToken", refreshToken.c_str());
 +	config_save_safe(config, "tmp", nullptr);
++}
++
++QMutex &TwitchCredentials::renewing()
++{
++	static QMutex mutex;
++	return mutex;
 +}
 +
 +/* Reads the chat to count subs and bits, Twitch announces both there */
@@ -26926,6 +27559,18 @@ index 0000000..25326ec
 +
 +bool TwitchStats::refreshToken()
 +{
++	QMutexLocker lock(&TwitchCredentials::renewing());
++
++	/* Another stream may have renewed the sign-in already, which made the one here invalid */
++	const TwitchCredentials stored = TwitchCredentials::load();
++	if (stored.valid() && stored.clientId == credentials.clientId &&
++	    stored.refreshToken != credentials.refreshToken) {
++		credentials = stored;
++		numbers.error.clear();
++		return true;
++	}
++
++	const std::string usedToken = credentials.refreshToken;
 +	const std::string body = "client_id=" + encoded(credentials.clientId) +
 +				 "&grant_type=refresh_token&refresh_token=" + encoded(credentials.refreshToken);
 +	std::string text;
@@ -26949,7 +27594,10 @@ index 0000000..25326ec
 +		credentials.refreshToken = json["refresh_token"].string_value();
 +	}
 +	numbers.error.clear();
-+	emit credentialsChanged(credentials);
++	/* Not when the user has signed in anew meanwhile */
++	if (TwitchCredentials::load().refreshToken == usedToken) {
++		credentials.save();
++	}
 +	return true;
 +}
 +
@@ -27157,10 +27805,10 @@ index 0000000..25326ec
 +}
 diff --git a/frontend/utility/TwitchStats.hpp b/frontend/utility/TwitchStats.hpp
 new file mode 100644
-index 0000000..fb5d9ef
+index 0000000..918f608
 --- /dev/null
 +++ b/frontend/utility/TwitchStats.hpp
-@@ -0,0 +1,95 @@
+@@ -0,0 +1,96 @@
 +#pragma once
 +
 +#include <QDateTime>
@@ -27187,6 +27835,8 @@ index 0000000..fb5d9ef
 +
 +	static TwitchCredentials load();
 +	void save() const;
++	/* Renewing a sign-in replaces the stored one, only one thread may do this at a time */
++	static QMutex &renewing();
 +};
 +
 +struct TwitchClip {
@@ -27253,7 +27903,6 @@ index 0000000..fb5d9ef
 +	void abort();
 +
 +signals:
-+	void credentialsChanged(const TwitchCredentials &credentials);
 +	void resultReady(const TwitchNumbers &numbers);
 +};
 diff --git a/frontend/utility/WhatsNewInfoThread.cpp b/frontend/utility/WhatsNewInfoThread.cpp
@@ -27292,7 +27941,7 @@ index 1cb1ef0..b6966c7 100644
  	}
  
 diff --git a/frontend/widgets/OBSBasic.cpp b/frontend/widgets/OBSBasic.cpp
-index 049a8b8..3c44137 100644
+index 049a8b8..60f5ba5 100644
 --- a/frontend/widgets/OBSBasic.cpp
 +++ b/frontend/widgets/OBSBasic.cpp
 @@ -18,6 +18,9 @@
@@ -27415,7 +28064,15 @@ index 049a8b8..3c44137 100644
  	OnEvent(OBS_FRONTEND_EVENT_FINISHED_LOADING);
  
  #ifdef WHATSNEW_ENABLED
-@@ -1833,6 +1867,7 @@ void OBSBasic::closeWindow()
+@@ -1498,6 +1532,7 @@ int OBSBasic::ResetVideo()
+ 		obs_set_video_levels(sdr_white_level, hdr_nominal_peak_level);
+ 		OBSBasicStats::InitializeValues();
+ 		OBSProjector::UpdateMultiviewProjectors();
++		UpdateStudioSaver();
+ 
+ 		if (!collections.empty()) {
+ 			const OBS::SceneCollection currentSceneCollection = OBSBasic::GetCurrentSceneCollection();
+@@ -1833,6 +1868,7 @@ void OBSBasic::closeWindow()
  	blog(LOG_INFO, SHUTDOWN_SEPARATOR);
  
  	isClosing_ = true;
@@ -27423,7 +28080,7 @@ index 049a8b8..3c44137 100644
  
  	/* While closing, a resize event to OBSQTDisplay could be triggered.
  	 * The graphics thread on macOS dispatches a lambda function to be
-@@ -1861,6 +1896,8 @@ void OBSBasic::closeWindow()
+@@ -1861,6 +1897,8 @@ void OBSBasic::closeWindow()
  	if (logUploadThread) {
  		logUploadThread->wait();
  	}
@@ -27432,7 +28089,7 @@ index 049a8b8..3c44137 100644
  	if (devicePropertiesThread && devicePropertiesThread->isRunning()) {
  		devicePropertiesThread->wait();
  		devicePropertiesThread.reset();
-@@ -1982,12 +2019,7 @@ void OBSBasic::UpdateTitleBar()
+@@ -1982,12 +2020,7 @@ void OBSBasic::UpdateTitleBar()
  	const char *profile = config_get_string(App()->GetUserConfig(), "Basic", "Profile");
  	const char *sceneCollection = config_get_string(App()->GetUserConfig(), "Basic", "SceneCollection");
  
@@ -27447,7 +28104,7 @@ index 049a8b8..3c44137 100644
  		name << " (" << Str("TitleBar.SafeMode") << ")";
  	}
 diff --git a/frontend/widgets/OBSBasic.hpp b/frontend/widgets/OBSBasic.hpp
-index 571de9f..4493ac1 100644
+index 571de9f..23fc173 100644
 --- a/frontend/widgets/OBSBasic.hpp
 +++ b/frontend/widgets/OBSBasic.hpp
 @@ -185,6 +185,8 @@ static inline void ClearProcessPriority()
@@ -27463,7 +28120,7 @@ index 571de9f..4493ac1 100644
  	void LoadExtraBrowserDocks();
  	void SaveExtraBrowserDocks();
  	void ManageExtraBrowserDocks();
-+	void CreateTwitchDocks(const QString &name);
++	void CreateTwitchDocks(const QString &name, const QString &previousName);
 +	void ToggleTwitchDocks();
  	void AddExtraBrowserDock(const QString &title, const QString &url, const QString &uuid, bool firstCreate);
  #endif
@@ -27476,7 +28133,7 @@ index 571de9f..4493ac1 100644
  
  	/* -------------------------------------
  	 * MARK: - OBSBasic_Clipboard
-@@ -1618,6 +1625,22 @@ private:
+@@ -1618,6 +1625,24 @@ private:
  	QScopedPointer<QThread> introCheckThread;
  
  	void TimedCheckForUpdates();
@@ -27494,6 +28151,8 @@ index 571de9f..4493ac1 100644
 +	static void LogStudioVersion();
 +	void ShowStudioNews();
 +	void ArrangeStudioTools();
++	void SetupVirtualCamera();
++	void ToggleGpuPriority(bool enabled);
 +	void ArrangeStudioDocks();
 +	void ApplyStudioLayoutOnce();
  	void CheckForUpdates(bool manualUpdate);
@@ -27563,7 +28222,7 @@ index 6ccc90f..86ca174 100644
  	void UpdateCPUUsage();
  
 diff --git a/frontend/widgets/OBSBasic_Browser.cpp b/frontend/widgets/OBSBasic_Browser.cpp
-index 61dee0c..ca4dae3 100644
+index 61dee0c..9d54ffe 100644
 --- a/frontend/widgets/OBSBasic_Browser.cpp
 +++ b/frontend/widgets/OBSBasic_Browser.cpp
 @@ -19,11 +19,13 @@
@@ -27610,7 +28269,7 @@ index 61dee0c..ca4dae3 100644
  			script += "https://twitch.tv/";
  			script += username.toStdString();
  			script += "/dashboard/live";
-@@ -161,6 +176,95 @@ void OBSBasic::AddExtraBrowserDock(const QString &title, const QString &url, con
+@@ -161,6 +176,112 @@ void OBSBasic::AddExtraBrowserDock(const QString &title, const QString &url, con
  		dock->setVisible(true);
  	}
  }
@@ -27628,10 +28287,10 @@ index 61dee0c..ca4dae3 100644
 +		return;
 +	}
 +
-+	CreateTwitchDocks(dialog.name());
++	CreateTwitchDocks(dialog.name(), dialog.previousName());
 +}
 +
-+void OBSBasic::CreateTwitchDocks(const QString &name)
++void OBSBasic::CreateTwitchDocks(const QString &name, const QString &previousName)
 +{
 +	struct TwitchDock {
 +		QString title;
@@ -27647,6 +28306,23 @@ index 61dee0c..ca4dae3 100644
 +		{QTStr("TwitchAuth.Stats"), "/dashboard/live/stats", popout + "/dashboard/live/stats"},
 +		{QTStr("Auth.StreamInfo"), "/stream-manager/edit-stream-info", manager + "/edit-stream-info"},
 +	};
++
++	/* After a change of the account, its docks stay where they are and show the new channel */
++	if (!previousName.isEmpty() && previousName.compare(name, Qt::CaseInsensitive) != 0) {
++		for (int i = 0; i < extraBrowserDocks.size(); i++) {
++			QString &target = extraBrowserDockTargets[i];
++			for (const QString &prefix : {QStringLiteral("https://www.twitch.tv/popout/"),
++						      QStringLiteral("https://dashboard.twitch.tv/popout/u/")}) {
++				if (target.startsWith(prefix + previousName + "/", Qt::CaseInsensitive)) {
++					target.replace(prefix.size(), previousName.size(), name);
++					BrowserDock *dock = static_cast<BrowserDock *>(extraBrowserDocks[i].get());
++					if (dock->cefWidget) {
++						dock->cefWidget->setURL(target.toStdString());
++					}
++				}
++			}
++		}
++	}
 +
 +	/* Docks that exist already now have a session, load them again */
 +	for (const std::shared_ptr<QDockWidget> &dock : extraBrowserDocks) {
@@ -27739,7 +28415,7 @@ index db487ff..7ef0327 100644
  	activateWindow();
  }
 diff --git a/frontend/widgets/OBSBasic_MainControls.cpp b/frontend/widgets/OBSBasic_MainControls.cpp
-index 97db563..fdb5133 100644
+index 97db563..1d9b9d1 100644
 --- a/frontend/widgets/OBSBasic_MainControls.cpp
 +++ b/frontend/widgets/OBSBasic_MainControls.cpp
 @@ -18,6 +18,8 @@
@@ -27778,15 +28454,22 @@ index 97db563..fdb5133 100644
  	const QString userConfigLocation = QString::fromStdString(userConfigPath);
  
  	QDesktopServices::openUrl(QUrl::fromLocalFile(userConfigLocation));
-@@ -531,7 +533,7 @@ void OBSBasic::on_resetUI_triggered()
+@@ -531,11 +533,11 @@ void OBSBasic::on_resetUI_triggered()
  	ui->toggleListboxToolbars->setChecked(true);
  	ui->toggleContextBar->setChecked(true);
  	ui->toggleSourceIcons->setChecked(true);
 -	ui->toggleStatusBar->setChecked(true);
+-	ui->scenes->SetGridMode(false);
+-	ui->actionSceneListMode->setChecked(true);
 +	ui->toggleStatusBar->setChecked(false);
- 	ui->scenes->SetGridMode(false);
- 	ui->actionSceneListMode->setChecked(true);
++	ui->scenes->SetGridMode(true);
++	ui->actionSceneGridMode->setChecked(true);
  
+-	config_set_bool(App()->GetUserConfig(), "BasicWindow", "gridMode", false);
++	config_set_bool(App()->GetUserConfig(), "BasicWindow", "gridMode", true);
+ }
+ 
+ void OBSBasic::on_toggleListboxToolbars_toggled(bool visible)
 diff --git a/frontend/widgets/OBSBasic_Profiles.cpp b/frontend/widgets/OBSBasic_Profiles.cpp
 index f960323..43e3440 100644
 --- a/frontend/widgets/OBSBasic_Profiles.cpp
@@ -27853,10 +28536,10 @@ index bd6deb5..07fae10 100644
  
 diff --git a/frontend/widgets/OBSBasic_StudioLook.cpp b/frontend/widgets/OBSBasic_StudioLook.cpp
 new file mode 100644
-index 0000000..1e420df
+index 0000000..2f1b6fa
 --- /dev/null
 +++ b/frontend/widgets/OBSBasic_StudioLook.cpp
-@@ -0,0 +1,458 @@
+@@ -0,0 +1,533 @@
 +#include "OBSBasic.hpp"
 +
 +#include "StudioHeader.hpp"
@@ -27865,6 +28548,7 @@ index 0000000..1e420df
 +#include <dialogs/BestSettings.hpp>
 +#include <utility/BasicOutputHandler.hpp>
 +#include <utility/StreamReport.hpp>
++#include <utility/StudioElevation.hpp>
 +
 +#ifdef BROWSER_AVAILABLE
 +#include <docks/BrowserDock.hpp>
@@ -27889,6 +28573,8 @@ index 0000000..1e420df
 +#ifdef _WIN32
 +#include <Windows.h>
 +#endif
++
++extern bool restart;
 +
 +namespace {
 +/* Raise this to apply a changed default layout once for everyone */
@@ -27921,6 +28607,8 @@ index 0000000..1e420df
 +	connect(this, &OBSBasic::RecordingStarted, header, &StudioHeader::recordStarted);
 +	connect(this, &OBSBasic::RecordingStopping, header, &StudioHeader::recordStopping);
 +	connect(this, &OBSBasic::RecordingStopped, header, &StudioHeader::recordStopped);
++	connect(this, &OBSBasic::RecordingPaused, header, &StudioHeader::recordPaused);
++	connect(this, &OBSBasic::RecordingUnpaused, header, &StudioHeader::recordUnpaused);
 +
 +	connect(ui->statusbar, &OBSBasicStatusBar::usageChanged, header, &StudioHeader::setUsage);
 +	connect(ui->statusbar, &OBSBasicStatusBar::timesChanged, header, &StudioHeader::setTimes);
@@ -27949,6 +28637,17 @@ index 0000000..1e420df
 +						      [this]() { streamReport->setupTwitch(this); });
 +	reports->setObjectName("studioReports");
 +	twitchLog->setObjectName("studioTwitchLog");
++
++#ifdef _WIN32
++	QAction *camera = ui->menuTools->addAction(QTStr("StudioCamera.Menu"), this, &OBSBasic::SetupVirtualCamera);
++	camera->setObjectName("studioCamera");
++	if (StudioElevation::available()) {
++		QAction *priority = ui->viewMenu->addAction(QTStr("StudioPriority.Menu"));
++		priority->setCheckable(true);
++		priority->setChecked(StudioElevation::enabled());
++		connect(priority, &QAction::triggered, this, &OBSBasic::ToggleGpuPriority);
++	}
++#endif
 +
 +	/* Saves CPU: preview and meters run slower, most of all while another program is in front */
 +	QAction *saver = ui->viewMenu->addAction(QTStr("StudioHeader.Saver"));
@@ -28151,6 +28850,9 @@ index 0000000..1e420df
 +	}
 +	left.removeIf([](QAction *action) { return action->isSeparator(); });
 +
++	/* Only needed until Windows knows the camera */
++	left.removeIf([this](QAction *action) { return vcamEnabled && action->objectName() == "studioCamera"; });
++
 +	const auto add = [this, &left](QAction *action) {
 +		if (action && left.removeOne(action)) {
 +			ui->menuTools->addAction(action);
@@ -28181,6 +28883,7 @@ index 0000000..1e420df
 +	plugin("obs-websocket", "OBSWebSocket.Settings.DialogTitle");
 +	ui->menuTools->addSeparator();
 +	own("studioReports");
++	own("studioCamera");
 +	plugin("frontend-tools", "SceneSwitcher");
 +	plugin("frontend-tools", "OutputTimer");
 +	plugin("frontend-tools", "Captions");
@@ -28190,6 +28893,61 @@ index 0000000..1e420df
 +	for (QAction *action : left) {
 +		ui->menuTools->addAction(action);
 +	}
++}
++
++/* The camera has to be registered in Windows once, which needs an administrator */
++void OBSBasic::SetupVirtualCamera()
++{
++#ifdef _WIN32
++	if (OBSMessageBox::question(this, QTStr("StudioCamera.Title"), QTStr("StudioCamera.Text")) != QMessageBox::Yes) {
++		return;
++	}
++
++	std::string script;
++	if (!GetDataFilePath("studio-camera.cmd", script) ||
++	    !StudioElevation::runScript(QString::fromStdString(script), "install")) {
++		OBSMessageBox::warning(this, QTStr("StudioCamera.Title"), QTStr("StudioCamera.Failed"));
++		return;
++	}
++	if (Active()) {
++		OBSMessageBox::information(this, QTStr("StudioCamera.Title"), QTStr("StudioCamera.Later"));
++		return;
++	}
++	if (OBSMessageBox::question(this, QTStr("StudioCamera.Title"), QTStr("StudioCamera.Restart")) ==
++	    QMessageBox::Yes) {
++		restart = true;
++		close();
++	}
++#endif
++}
++
++/* Windows lets a program go before the game on the graphics card only when it runs as administrator */
++void OBSBasic::ToggleGpuPriority(bool enabled)
++{
++	QAction *action = qobject_cast<QAction *>(sender());
++	if (!enabled) {
++		StudioElevation::setEnabled(false);
++		OBSMessageBox::information(this, QTStr("StudioPriority.Title"), QTStr("StudioPriority.Off"));
++		return;
++	}
++	if (OBSMessageBox::question(this, QTStr("StudioPriority.Title"), QTStr("StudioPriority.Text")) !=
++	    QMessageBox::Yes) {
++		if (action) {
++			action->setChecked(false);
++		}
++		return;
++	}
++
++	StudioElevation::setEnabled(true);
++	if (StudioElevation::active()) {
++		return;
++	}
++	if (Active()) {
++		OBSMessageBox::information(this, QTStr("StudioPriority.Title"), QTStr("StudioPriority.Later"));
++		return;
++	}
++	restart = true;
++	close();
 +}
 +
 +void OBSBasic::ShowStudioNews()
@@ -28354,10 +29112,10 @@ index bd34efb..176a133 100644
  	for (OBSSource &tr : defaultTransitions) {
 diff --git a/frontend/widgets/StudioHeader.cpp b/frontend/widgets/StudioHeader.cpp
 new file mode 100644
-index 0000000..ee975dd
+index 0000000..9153b16
 --- /dev/null
 +++ b/frontend/widgets/StudioHeader.cpp
-@@ -0,0 +1,267 @@
+@@ -0,0 +1,282 @@
 +#include "StudioHeader.hpp"
 +
 +#include <OBSApp.hpp>
@@ -28536,7 +29294,8 @@ index 0000000..ee975dd
 +void StudioHeader::setTimes(const QString &stream, const QString &record)
 +{
 +	streamTime->setText(QStringLiteral("\u25CF ") + stream);
-+	recordTime->setText(QStringLiteral("\u25CF ") + record);
++	/* The status bar adds a word while the recording is paused, the badge says that here */
++	recordTime->setText(QStringLiteral("\u25CF ") + record.section(' ', 0, 0));
 +}
 +
 +void StudioHeader::setConnected(bool enabled)
@@ -28552,9 +29311,10 @@ index 0000000..ee975dd
 +	}
 +	setClasses(status, !connected ? "warning" : live ? "on-air" : recording ? "recording" : "");
 +	setClasses(streamTime, live ? "on-air" : "");
-+	setClasses(recordTime, recording ? "recording" : "");
++	setClasses(recordTime, recording && !paused ? "recording" : "");
 +	status->setText(!connected  ? QTStr("StudioHeader.Reconnecting")
 +			: live      ? QStringLiteral("LIVE")
++			: paused    ? QTStr("StudioHeader.Paused")
 +			: recording ? QStringLiteral("REC")
 +				    : QTStr("StudioHeader.Offline"));
 +	updateVisibility();
@@ -28571,6 +29331,7 @@ index 0000000..ee975dd
 +void StudioHeader::setRecording(bool enabled)
 +{
 +	recording = enabled;
++	paused = false;
 +	setLive(live);
 +}
 +
@@ -28625,12 +29386,24 @@ index 0000000..ee975dd
 +	setClasses(recordButton, "");
 +	setRecording(false);
 +}
++
++void StudioHeader::recordPaused()
++{
++	paused = true;
++	refresh();
++}
++
++void StudioHeader::recordUnpaused()
++{
++	paused = false;
++	refresh();
++}
 diff --git a/frontend/widgets/StudioHeader.hpp b/frontend/widgets/StudioHeader.hpp
 new file mode 100644
-index 0000000..40750f9
+index 0000000..2330487
 --- /dev/null
 +++ b/frontend/widgets/StudioHeader.hpp
-@@ -0,0 +1,55 @@
+@@ -0,0 +1,58 @@
 +#pragma once
 +
 +#include <QWidget>
@@ -28653,6 +29426,7 @@ index 0000000..40750f9
 +	QLabel *fps = nullptr;
 +	bool live = false;
 +	bool recording = false;
++	bool paused = false;
 +	bool connected = true;
 +
 +	void refresh();
@@ -28682,10 +29456,61 @@ index 0000000..40750f9
 +	void recordStarted();
 +	void recordStopping();
 +	void recordStopped();
++	void recordPaused();
++	void recordUnpaused();
 +
 +signals:
 +	void liveChanged(bool live);
 +};
+diff --git a/libobs-d3d11/CMakeLists.txt b/libobs-d3d11/CMakeLists.txt
+index 5889e85..6d47585 100644
+--- a/libobs-d3d11/CMakeLists.txt
++++ b/libobs-d3d11/CMakeLists.txt
+@@ -25,6 +25,11 @@ target_sources(
+ configure_file(cmake/windows/obs-module.rc.in libobs-d3d11.rc)
+ target_sources(libobs-d3d11 PRIVATE libobs-d3d11.rc)
+ 
++# The value of the official builds is not public. 7 is the highest one Windows documents.
++if(NOT GPU_PRIORITY_VAL)
++  set(GPU_PRIORITY_VAL 7)
++endif()
++
+ target_compile_definitions(
+   libobs-d3d11
+   PRIVATE
+diff --git a/libobs-d3d11/d3d11-subsystem.cpp b/libobs-d3d11/d3d11-subsystem.cpp
+index 2ad0f4e..4725376 100644
+--- a/libobs-d3d11/d3d11-subsystem.cpp
++++ b/libobs-d3d11/d3d11-subsystem.cpp
+@@ -444,18 +444,22 @@ static bool set_priority(ID3D11Device *device, bool hags_enabled)
+ 	NTSTATUS status = D3DKMTSetProcessSchedulingPriorityClass(
+ 		GetCurrentProcess(),
+ 		hags_enabled ? D3DKMT_SCHEDULINGPRIORITYCLASS_HIGH : D3DKMT_SCHEDULINGPRIORITYCLASS_REALTIME);
+-	if (status != 0) {
+-		blog(LOG_DEBUG, "%s: Failed to set process priority class: %d", __FUNCTION__, (int)status);
+-		return false;
++	const bool full = status == 0;
++	if (!full) {
++		/* Not an administrator, a small advantage may still be allowed */
++		status = D3DKMTSetProcessSchedulingPriorityClass(GetCurrentProcess(),
++								 D3DKMT_SCHEDULINGPRIORITYCLASS_ABOVE_NORMAL);
+ 	}
+ 
+ 	HRESULT hr = dxgiDevice->SetGPUThreadPriority(GPU_PRIORITY_VAL);
+ 	if (FAILED(hr)) {
+-		blog(LOG_DEBUG, "%s: SetGPUThreadPriority failed", __FUNCTION__);
+-		return false;
++		blog(LOG_INFO, "D3D11 GPU priority: thread priority not accepted (%08lX)", hr);
+ 	}
+ 
+-	blog(LOG_INFO, "D3D11 GPU priority setup success");
++	blog(LOG_INFO, "D3D11 GPU priority: %s",
++	     full          ? "before the game (administrator)"
++	     : status == 0 ? "slightly raised (not administrator)"
++			   : "normal (not administrator)");
+ 	return true;
+ }
+ #endif
 diff --git a/libobs/obs-display.c b/libobs/obs-display.c
 index c5ddaf5..48f4674 100644
 --- a/libobs/obs-display.c
@@ -52394,17 +53219,16 @@ index 0000000..a54d579
 +} // namespace BackgroundRemoval
 diff --git a/plugins/obs-backgroundremoval/src/BackgroundRemoval/FilterContext.cpp b/plugins/obs-backgroundremoval/src/BackgroundRemoval/FilterContext.cpp
 new file mode 100644
-index 0000000..d88f381
+index 0000000..de0e103
 --- /dev/null
 +++ b/plugins/obs-backgroundremoval/src/BackgroundRemoval/FilterContext.cpp
-@@ -0,0 +1,340 @@
+@@ -0,0 +1,300 @@
 +// SPDX-FileCopyrightText: 2026 Kaito Udagawa <umireon@kaito.tokyo>
 +//
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +
 +#include "FilterContext.hpp"
 +
-+#include <compare>
 +#include <exception>
 +#include <new>
 +
@@ -52413,9 +53237,7 @@ index 0000000..d88f381
 +#include <BackgroundRemoval/MediaPipeLandscapeShader/MPLSOpsEffect.hpp>
 +#include <BackgroundRemoval/MediaPipeLandscapeShader/MPLSPipeline.hpp>
 +#include <BackgroundRemoval/NullPipeline.hpp>
-+#include <PluginGlobal/PluginVersion.hpp>
 +#include <PluginLocale/PluginLocale.hpp>
-+#include <UI/AboutDialogIntegration.hpp>
 +#include <plugin-support.h>
 +
 +using namespace PluginLocale;
@@ -52427,8 +53249,9 @@ index 0000000..d88f381
 +{
 +    obs_data_set_default_int(settings, kPipelineIdKey, PipelineIds::kAuto);
 +    obs_data_set_default_bool(settings, kRefineMaskEnabledKey, true);
-+    obs_data_set_default_int(settings, kMaskRefinementMethodKey, kMaskRefinementAverage);
++    obs_data_set_default_int(settings, kMaskRefinementMethodKey, kMaskRefinementGuidedFilter);
 +    obs_data_set_default_double(settings, kMaskThresholdKey, 0.5);
++    obs_data_set_default_double(settings, kEdgeSoftnessKey, MPLSCompositor::kEdgeSoftness);
 +    obs_data_set_default_bool(settings, kBlurBgKey, false);
 +    obs_data_set_default_double(settings, kBlurBgFactorKey, 4.0);
 +    obs_data_set_default_int(settings, kBlurBgFocusRatioKey, -100);
@@ -52611,47 +53434,9 @@ index 0000000..d88f381
 +    delete static_cast<FilterContext *>(data);
 +}
 +
-+namespace
-+{
-+
-+bool handleAboutButtonClicked(obs_properties_t *, obs_property_t *, void *) noexcept
-+try
-+{
-+    static_cast<void>(AboutDialogIntegration::show());
-+    return false;
-+}
-+catch (const std::bad_alloc &)
-+{
-+    return false;
-+}
-+catch (const std::exception &exception)
-+{
-+    obs_log(LOG_ERROR, "Failed to show the About dialog: %s", exception.what());
-+    return false;
-+}
-+catch (...)
-+{
-+    obs_log(LOG_ERROR, "Failed to show the About dialog: Unknown error");
-+    return false;
-+}
-+
-+} // namespace
-+
 +obs_properties_t *getProperties(void *) noexcept
 +{
 +    obs_properties_t *const p = obs_properties_create();
-+
-+    // MARK: - Header
-+
-+    // The status is left out while the versions are unordered, as before the latest version is fetched (SP-00019).
-+    const auto cmp = PluginGlobal::currentVersion() <=> PluginGlobal::latestRemoteVersion();
-+    const char *const versionNotice = cmp < 0    ? tr(tVersionNoticeNewVersion{})
-+                                      : cmp >= 0 ? tr(tVersionNoticeUpToDate{})
-+                                                 : tr(tVersionNotice{});
-+    obs_property_t *const versionNoticeProperty =
-+        obs_properties_add_text(p, "v2_VersionNotice", versionNotice, OBS_TEXT_INFO);
-+    // OBS Studio leaves extra space around a wrapped info label, and the notice fits on one line.
-+    obs_property_text_set_info_word_wrap(versionNoticeProperty, false);
 +
 +    // MARK: - General Properties
 +
@@ -52706,9 +53491,9 @@ index 0000000..d88f381
 +        obs_properties_add_float_slider(pRefineMask, kMaskThresholdKey, tr(tMaskThreshold{}), 0.0, 1.0, 0.01);
 +    obs_property_set_long_description(maskThreshold, tr(tMaskThresholdDescription{}));
 +
-+    // MARK: - Footer
-+
-+    obs_properties_add_button2(p, "v2_AboutButton", tr(tAboutThisPlugin{}), handleAboutButtonClicked, nullptr);
++    obs_property_t *const edgeSoftness =
++        obs_properties_add_float_slider(pRefineMask, kEdgeSoftnessKey, tr(tEdgeSoftness{}), 0.0, 1.0, 0.05);
++    obs_property_set_long_description(edgeSoftness, tr(tEdgeSoftnessDescription{}));
 +
 +    return p;
 +}
@@ -52856,10 +53641,10 @@ index 0000000..b551e63
 +} // namespace BackgroundRemoval
 diff --git a/plugins/obs-backgroundremoval/src/BackgroundRemoval/IRenderingPipeline.hpp b/plugins/obs-backgroundremoval/src/BackgroundRemoval/IRenderingPipeline.hpp
 new file mode 100644
-index 0000000..25914a9
+index 0000000..c4aab8c
 --- /dev/null
 +++ b/plugins/obs-backgroundremoval/src/BackgroundRemoval/IRenderingPipeline.hpp
-@@ -0,0 +1,89 @@
+@@ -0,0 +1,92 @@
 +// SPDX-FileCopyrightText: 2026 Kaito Udagawa <umireon@kaito.tokyo>
 +//
 +// SPDX-License-Identifier: GPL-3.0-or-later
@@ -52898,6 +53683,9 @@ index 0000000..25914a9
 +
 +/// The value of the refined mask from which a pixel is in the foreground, in [0, 1], default 0.5.
 +inline constexpr const char *kMaskThresholdKey = "v2_MaskThreshold";
++
++/// How soft the outline of the person is, 0 to 1.
++inline constexpr const char *kEdgeSoftnessKey = "v2_EdgeSoftness";
 +
 +/// Draws the background behind the person with the image of kBgImagePathKey instead of making it transparent;
 +/// default false. With kBlurBgKey, the blur applies to the image behind the person.
@@ -53067,10 +53855,10 @@ index 0000000..df5bdd4
 +} // namespace BackgroundRemoval
 diff --git a/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/InferenceGate.hpp b/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/InferenceGate.hpp
 new file mode 100644
-index 0000000..836a2b1
+index 0000000..4f2df3e
 --- /dev/null
 +++ b/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/InferenceGate.hpp
-@@ -0,0 +1,280 @@
+@@ -0,0 +1,282 @@
 +// SPDX-FileCopyrightText: 2026 Kaito Udagawa <umireon@kaito.tokyo>
 +//
 +// SPDX-License-Identifier: Apache-2.0
@@ -53264,7 +54052,9 @@ index 0000000..836a2b1
 +        for (std::size_t block = 0; block < kBlocks; ++block)
 +        {
 +            const double deviation = deviations_[block];
-+            const double floor = floors_[block];
++            // Somebody who keeps moving for the whole window would otherwise count as noise, and the outline stood still.
++            constexpr double kMaxNoise = 1.2;
++            const double floor = std::min(floors_[block], kMaxNoise);
 +            const double ratio =
 +                floor > 0.0 ? deviation / floor : (deviation > 0.0 ? std::numeric_limits<double>::infinity() : 0.0);
 +            if (ratio > peakRatio_)
@@ -53353,10 +54143,10 @@ index 0000000..836a2b1
 +} // namespace BackgroundRemoval
 diff --git a/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/InferenceStream.hpp b/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/InferenceStream.hpp
 new file mode 100644
-index 0000000..92cc76d
+index 0000000..71af693
 --- /dev/null
 +++ b/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/InferenceStream.hpp
-@@ -0,0 +1,112 @@
+@@ -0,0 +1,143 @@
 +// SPDX-FileCopyrightText: 2026 Kaito Udagawa <umireon@kaito.tokyo>
 +//
 +// SPDX-License-Identifier: Apache-2.0
@@ -53434,16 +54224,47 @@ index 0000000..92cc76d
 +        }
 +        if (request)
 +        {
-+            networkRequested_ = *request;
++            networkRequested_ = follow(*request, gate_->duplicate());
 +        }
 +        else
 +        {
 +            // Nothing of the gate reaches the next stream (SP-00022 section 9.4).
 +            gate_.reset();
++            hold_ = 0;
++            pattern_ = 0;
 +        }
 +    }
 +
 +  private:
++    /// The gate only sees a movement one frame late, and until then the outline of the last frame would stay. So the
++    /// network goes on running for a moment after a movement. A camera often delivers fewer frames than the canvas
++    /// shows; repeated frames that can be foreseen are left out, because their result would be the same.
++    auto follow(bool request, bool duplicate) noexcept -> bool
++    {
++        const bool repeats = (pattern_ & 0xF) == (duplicate ? 0b1010 : 0b0101);
++        pattern_ = (pattern_ << 1) | (duplicate ? 1U : 0U);
++        if (request)
++        {
++            hold_ = std::max<std::uint64_t>(InferenceGate::windowFrames(kHoldMilliseconds, rate_), 1);
++        }
++        else if (hold_ > 0)
++        {
++            --hold_;
++        }
++        if (repeats && !duplicate && ranNetwork_)
++        {
++            return false;
++        }
++        return hold_ > 0;
++    }
++
++    /// How long the network runs on every new frame after a movement.
++    static constexpr std::uint64_t kHoldMilliseconds = 400;
++
++    std::uint64_t hold_ = 0;
++    /// Whether each of the last frames was a repeated one, the newest in bit 0.
++    std::uint32_t pattern_ = 0;
++
 +    static auto sameRate(FrameRate a, FrameRate b) noexcept -> bool
 +    {
 +        return a.numerator == b.numerator && a.denominator == b.denominator;
@@ -54475,10 +55296,10 @@ index 0000000..6f15212
 +} // namespace BackgroundRemoval::MPLSDetail::MPLSCodeHLSL
 diff --git a/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSCompositor.cpp b/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSCompositor.cpp
 new file mode 100644
-index 0000000..100b394
+index 0000000..d942d3f
 --- /dev/null
 +++ b/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSCompositor.cpp
-@@ -0,0 +1,274 @@
+@@ -0,0 +1,302 @@
 +// SPDX-FileCopyrightText: 2026 Kaito Udagawa <umireon@kaito.tokyo>
 +//
 +// SPDX-License-Identifier: Apache-2.0
@@ -54527,6 +55348,11 @@ index 0000000..100b394
 +    maskThreshold_ = finiteClamp(value, 0.0F, 1.0F, kForegroundThreshold);
 +}
 +
++void MPLSCompositor::setEdgeSoftness(float value) noexcept
++{
++    edgeSoftness_ = finiteClamp(value, 0.0F, 1.0F, kEdgeSoftness);
++}
++
 +void MPLSCompositor::setGuidedFilterEps(float value) noexcept
 +{
 +    guidedFilterEps_ = value > 0.0F ? finiteClamp(value, kMinGuidedFilterEps, kMaxGuidedFilterEps, kGuidedFilterEps)
@@ -54558,8 +55384,30 @@ index 0000000..100b394
 +    background_ = image;
 +}
 +
-+void MPLSCompositor::prepare(const Image &frame, const Image &probability)
++auto MPLSCompositor::stabilize(const Image &given, bool changed) -> const Image &
 +{
++    const bool sized = steady_[0] && steady_[0]->width == given.width && steady_[0]->height == given.height;
++    if (!sized)
++    {
++        for (auto &image : steady_)
++        {
++            image = ops_.createImage(given.width, given.height, MPLSCompositorOps::Format::kMask);
++        }
++        steadyIndex_ = 0;
++    }
++    if (changed || !sized)
++    {
++        const std::size_t next = 1 - steadyIndex_;
++        ops_.run(MPLSCompositorOps::StabilizeMaskOp{
++            .probability = given, .last = *steady_[steadyIndex_], .target = *steady_[next], .history = sized});
++        steadyIndex_ = next;
++    }
++    return *steady_[steadyIndex_];
++}
++
++void MPLSCompositor::prepare(const Image &frame, const Image &given, bool changed)
++{
++    const Image &probability = stabilize(given, changed);
 +    draw_ = Draw::kRemoveBackground;
 +    composited_ = false;
 +    if (maskRefinement_ == MaskRefinement::kGuidedFilter)
@@ -54589,7 +55437,8 @@ index 0000000..100b394
 +            .background = *background_,
 +            .target = *composite_,
 +            .threshold = maskThreshold_,
-+            .region = coverRegion(frame.width, frame.height, background_->width, background_->height)});
++            .region = coverRegion(frame.width, frame.height, background_->width, background_->height),
++            .softness = edgeSoftness_});
 +        shown = composite_.get();
 +        composited_ = true;
 +        draw_ = Draw::kFrame;
@@ -54654,7 +55503,7 @@ index 0000000..100b394
 +    {
 +    case Draw::kRemoveBackground:
 +        ops_.run(
-+            MPLSCompositorOps::RemoveBackgroundOp{.frame = frame, .mask = *refinedMask_, .threshold = maskThreshold_});
++            MPLSCompositorOps::RemoveBackgroundOp{.frame = frame, .mask = *refinedMask_, .threshold = maskThreshold_, .softness = edgeSoftness_});
 +        break;
 +    case Draw::kFrame:
 +        ops_.run(MPLSCompositorOps::DrawFrameOp{.frame = frame});
@@ -54755,10 +55604,10 @@ index 0000000..100b394
 +} // namespace BackgroundRemoval
 diff --git a/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSCompositor.hpp b/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSCompositor.hpp
 new file mode 100644
-index 0000000..b26c4af
+index 0000000..b04e309
 --- /dev/null
 +++ b/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSCompositor.hpp
-@@ -0,0 +1,222 @@
+@@ -0,0 +1,235 @@
 +// SPDX-FileCopyrightText: 2026 Kaito Udagawa <umireon@kaito.tokyo>
 +//
 +// SPDX-License-Identifier: Apache-2.0
@@ -54850,6 +55699,12 @@ index 0000000..b26c4af
 +    /// linearly on each side of it, so that it counts as 0.5.
 +    void setMaskThreshold(float value) noexcept;
 +
++    /// The default softness of the outline.
++    static constexpr float kEdgeSoftness = 0.5F;
++
++    /// Sets how soft the outline is in [0, 1]: 0 cuts hard at the threshold.
++    void setEdgeSoftness(float value) noexcept;
++
 +    /// Sets the regularization eps of the guided filter in [kMinGuidedFilterEps, kMaxGuidedFilterEps], default
 +    /// kGuidedFilterEps, which a value that is not above 0 or not finite sets: a larger one follows the edges of the
 +    /// frame less.
@@ -54900,7 +55755,7 @@ index 0000000..b26c4af
 +    /// draw(). With MPLSOpsEffect, call it while the caller's render state is saved: it
 +    /// changes the render target, projection, viewport and blend state.
 +    /// @throws std::runtime_error when an image cannot be created.
-+    void prepare(const Image &frame, const Image &probability);
++    void prepare(const Image &frame, const Image &probability, bool changed);
 +
 +    /// Draws the composited frame, with the mask of the latest prepare(), or the frame over the
 +    /// background image that it composited, to the output of the backend, in straight alpha. The frame is decoded from
@@ -54918,6 +55773,13 @@ index 0000000..b26c4af
 +    }
 +
 +  private:
++    /// The steady probability. It only has to be drawn again when the network ran (changed).
++    auto stabilize(const Image &given, bool changed) -> const Image &;
++
++    std::array<std::unique_ptr<Image>, 2> steady_;
++    std::size_t steadyIndex_ = 0;
++    float edgeSoftness_ = kEdgeSoftness;
++
 +    /// One level of the blur pyramid: the downsampled level and the upsampled, blended level.
 +    /// Level 0 stands for the frame and has no images: the final draw blends the frame with
 +    /// level kBlurStopLevel.
@@ -54983,10 +55845,10 @@ index 0000000..b26c4af
 +} // namespace BackgroundRemoval
 diff --git a/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSCompositorCodeHLSL.hpp b/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSCompositorCodeHLSL.hpp
 new file mode 100644
-index 0000000..3274c36
+index 0000000..8d586fe
 --- /dev/null
 +++ b/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSCompositorCodeHLSL.hpp
-@@ -0,0 +1,313 @@
+@@ -0,0 +1,376 @@
 +// SPDX-FileCopyrightText: 2026 Kaito Udagawa <umireon@kaito.tokyo>
 +//
 +// SPDX-License-Identifier: Apache-2.0
@@ -55025,7 +55887,7 @@ index 0000000..3274c36
 +			int cx = clamp(tx, 0, maskWidth - 1);
 +			int cy = clamp(ty, 0, maskHeight - 1);
 +			int3 coords = int3(cx, cy, 0);
-+			foreground += step(threshold, probability.Load(coords).r) * inside;
++			foreground += smoothstep(threshold - 0.2, threshold + 0.2, probability.Load(coords).r) * inside;
 +			count += inside;
 +		}
 +	}
@@ -55044,12 +55906,70 @@ index 0000000..3274c36
 +}
 +
 +/*
-+ * The opacity of the foreground: 1 where the mask is at least threshold, and 0 elsewhere.
-+ * Uniforms: mask, threshold.
++ * Added for STREAMCORE STUDIO: the probability without small spots and holes, and steady over time.
++ * The share of the foreground in a wide window tells a spot far away from the person, or a hole
++ * inside of it, from the outline. Small changes against the last result are noise and only taken
++ * over slowly, large ones are movement and taken over at once.
++ * Uniforms: probability, mask (the last result), maskWidth, maskHeight, strength (0 without a last
++ * result).
++ */
++float4 PS_StabilizeMask(VertData v_in) : TARGET
++{
++	int x = int(v_in.uv.x * float(maskWidth));
++	int y = int(v_in.uv.y * float(maskHeight));
++	float around = 0.0;
++	float count = 0.0;
++	for (int dy = -3; dy <= 3; dy++) {
++		for (int dx = -3; dx <= 3; dx++) {
++			int tx = x + dx * 2;
++			int ty = y + dy * 2;
++			float inside = (tx >= 0 && tx < maskWidth && ty >= 0 && ty < maskHeight) ? 1.0 : 0.0;
++			int cx = clamp(tx, 0, maskWidth - 1);
++			int cy = clamp(ty, 0, maskHeight - 1);
++			int3 coords = int3(cx, cy, 0);
++			around += smoothstep(0.3, 0.7, probability.Load(coords).r) * inside;
++			count += inside;
++		}
++	}
++	around /= count;
++
++	int3 here = int3(x, y, 0);
++	float current = probability.Load(here).r * smoothstep(0.08, 0.2, around);
++	current = max(current, smoothstep(0.86, 0.96, around));
++
++	float last = mask.Load(here).r;
++	float keep = strength * 0.7 * (1.0 - smoothstep(0.12, 0.45, abs(current - last)));
++	float steady = lerp(current, last, keep);
++	return float4(steady, steady, steady, 1.0);
++}
++
++/*
++ * The opacity of the foreground: a ramp around threshold, as wide as softness, a step for softness 0.
++ * Uniforms: mask, threshold, softness.
 + */
 +float foregroundAt(float2 uv)
 +{
-+	return step(threshold, mask.Sample(linearSampler, uv).r);
++	float ramp = max(softness * min(threshold, 1.0 - threshold), 1.0e-4);
++	return smoothstep(threshold - ramp, threshold + ramp, mask.Sample(linearSampler, uv).r + 1.0e-5);
++}
++
++/*
++ * Where the color of a fragment is taken from. On a soft outline the frame already contains some of
++ * the background, which would show as a bright or dark line around the person, so the color comes
++ * from a little further inside.
++ * Uniforms: mask, halfPixel (half a texel of the frame).
++ */
++float2 insideOf(float2 uv, float opacity)
++{
++	float2 reach = halfPixel * 10.0;
++	float right = mask.Sample(linearSampler, uv + float2(reach.x, 0.0)).r;
++	float left = mask.Sample(linearSampler, uv - float2(reach.x, 0.0)).r;
++	float below = mask.Sample(linearSampler, uv + float2(0.0, reach.y)).r;
++	float above = mask.Sample(linearSampler, uv - float2(0.0, reach.y)).r;
++	float2 slope = float2(right - left, below - above);
++	float steepness = length(slope);
++	float2 direction = slope / max(steepness, 1.0e-4);
++	return uv + direction * halfPixel * 12.0 * (1.0 - opacity) * step(0.02, steepness);
 +}
 +
 +/*
@@ -55064,7 +55984,7 @@ index 0000000..3274c36
 +float4 PS_Guide(VertData v_in) : TARGET
 +{
 +	float luma = dot(image.Sample(linearSampler, v_in.uv).rgb, float3(0.2126, 0.7152, 0.0722));
-+	float foreground = step(threshold, probability.Sample(linearSampler, v_in.uv).r);
++	float foreground = smoothstep(threshold - 0.2, threshold + 0.2, probability.Sample(linearSampler, v_in.uv).r);
 +	return float4(luma, foreground, luma * foreground, luma * luma);
 +}
 +
@@ -55122,7 +56042,7 @@ index 0000000..3274c36
 +	float covariance = means.z - means.x * means.y;
 +	float a = covariance / (variance + eps);
 +	float b = means.y - a * means.x;
-+	return float4(a, b, 0.0, 1.0);
++	return float4(a, b, means.y, 1.0);
 +}
 +
 +/*
@@ -55136,6 +56056,9 @@ index 0000000..3274c36
 +	float4 coefficients = guide.Sample(linearSampler, v_in.uv);
 +	float luma = dot(image.Sample(linearSampler, v_in.uv).rgb, float3(0.2126, 0.7152, 0.0722));
 +	float q = saturate(coefficients.r * luma + coefficients.g);
++	// Bright hair or dark clothes well inside the outline must not get holes, and nothing appears far outside of it.
++	q = max(q, smoothstep(0.72, 0.95, coefficients.b));
++	q = min(q, smoothstep(0.03, 0.3, coefficients.b));
 +	return float4(q, q, q, 1.0);
 +}
 +
@@ -55185,7 +56108,8 @@ index 0000000..3274c36
 + */
 +float4 PS_RemoveBackground(VertData v_in) : TARGET
 +{
-+	return straightAlpha(image.Sample(linearSampler, v_in.uv)) * foregroundAt(v_in.uv);
++	float opacity = foregroundAt(v_in.uv);
++	return straightAlpha(image.Sample(linearSampler, insideOf(v_in.uv, opacity))) * opacity;
 +}
 +
 +/*
@@ -55198,7 +56122,8 @@ index 0000000..3274c36
 +float4 PS_ReplaceBackground(VertData v_in) : TARGET
 +{
 +	float2 uv = v_in.uv;
-+	float4 person = image.Sample(linearSampler, uv) * step(threshold, mask.Sample(linearSampler, uv).r);
++	float opacity = foregroundAt(uv);
++	float4 person = image.Sample(linearSampler, insideOf(uv, opacity)) * opacity;
 +	float4 backdrop = background.Sample(linearSampler, uv * backgroundRegion.xy + backgroundRegion.zw);
 +	return person + backdrop * (1.0 - person.a);
 +}
@@ -55302,10 +56227,10 @@ index 0000000..3274c36
 +} // namespace BackgroundRemoval::MPLSCompositorCodeHLSL
 diff --git a/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSCompositorOps.hpp b/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSCompositorOps.hpp
 new file mode 100644
-index 0000000..a90bad2
+index 0000000..1416213
 --- /dev/null
 +++ b/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSCompositorOps.hpp
-@@ -0,0 +1,212 @@
+@@ -0,0 +1,224 @@
 +// SPDX-FileCopyrightText: 2026 Kaito Udagawa <umireon@kaito.tokyo>
 +//
 +// SPDX-License-Identifier: Apache-2.0
@@ -55366,6 +56291,15 @@ index 0000000..a90bad2
 +
 +    /// Refines the probability (in red) into target, of its size: each texel becomes the share of the foreground, a
 +    /// probability at least threshold, in the 5x5 window around it, counting only the texels inside the probability.
++    /// The probability without spots and holes, steady against the last result; without history, last is ignored.
++    struct StabilizeMaskOp
++    {
++        const Image &probability;
++        const Image &last;
++        Image &target;
++        bool history;
++    };
++
 +    struct RefineMaskOp
 +    {
 +        const Image &probability;
@@ -55459,6 +56393,7 @@ index 0000000..a90bad2
 +        Image &target;
 +        float threshold;
 +        std::array<float, 4> region;
++        float softness;
 +    };
 +
 +    /// Draws frame with the background removed: where mask is below threshold.
@@ -55467,6 +56402,7 @@ index 0000000..a90bad2
 +        const Image &frame;
 +        const Image &mask;
 +        float threshold;
++        float softness;
 +    };
 +
 +    /// Draws frame as it is.
@@ -55494,6 +56430,7 @@ index 0000000..a90bad2
 +    /// @throws std::runtime_error when the image cannot be created.
 +    virtual auto createImage(std::uint32_t width, std::uint32_t height, Format format) -> std::unique_ptr<Image> = 0;
 +
++    virtual void run(const StabilizeMaskOp &op) noexcept = 0;
 +    virtual void run(const RefineMaskOp &op) noexcept = 0;
 +    virtual void run(const CopyMaskOp &op) noexcept = 0;
 +    virtual void run(const GuideOp &op) noexcept = 0;
@@ -57813,10 +58750,10 @@ index 0000000..8a4c186
 +} // namespace BackgroundRemoval
 diff --git a/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSOpsEffect.cpp b/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSOpsEffect.cpp
 new file mode 100644
-index 0000000..b607fc4
+index 0000000..5c837c5
 --- /dev/null
 +++ b/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSOpsEffect.cpp
-@@ -0,0 +1,817 @@
+@@ -0,0 +1,845 @@
 +// SPDX-FileCopyrightText: 2026 Kaito Udagawa <umireon@kaito.tokyo>
 +//
 +// SPDX-License-Identifier: GPL-3.0-or-later
@@ -57917,6 +58854,7 @@ index 0000000..b607fc4
 +uniform float eps;
 +uniform float boxRadius;
 +uniform float4 backgroundRegion;
++uniform float softness;
 +
 +sampler_state linearSampler {
 +	Filter = Linear;
@@ -57964,6 +58902,7 @@ index 0000000..b607fc4
 +// clang-format off
 +/// The techniques of the compositor, after MPLSCompositorCodeHLSL::kPixelShaders.
 +constexpr char kCompositorTechniques[] = R"EFFECT(
++technique StabilizeMask { pass { vertex_shader = VSDefault(v_in); pixel_shader = PS_StabilizeMask(v_in); } }
 +technique RefineMask { pass { vertex_shader = VSDefault(v_in); pixel_shader = PS_RefineMask(v_in); } }
 +technique CopyMask { pass { vertex_shader = VSDefault(v_in); pixel_shader = PS_CopyMask(v_in); } }
 +technique Guide { pass { vertex_shader = VSDefault(v_in); pixel_shader = PS_Guide(v_in); } }
@@ -57985,7 +58924,7 @@ index 0000000..b607fc4
 +                                                     "BoxFilterHorizontal", "BoxFilterVertical", "GuidedCoefficients",
 +                                                     "GuidedFinalize",      "ReplaceBackground", "RemoveBackground",
 +                                                     "Downsample",          "Upsample",          "DrawFrame",
-+                                                     "DrawBlurred"};
++                                                     "DrawBlurred",         "StabilizeMask"};
 +
 +// The effect source, joined once.
 +auto makeEffectCode() -> std::string
@@ -58023,7 +58962,8 @@ index 0000000..b607fc4
 +      epFocusPoint(requireParam(effect, "focusPoint")), epLevelOffset(requireParam(effect, "levelOffset")),
 +      epLevelScale(requireParam(effect, "levelScale")), epGuide(requireParam(effect, "guide")),
 +      epEps(requireParam(effect, "eps")), epBoxRadius(requireParam(effect, "boxRadius")),
-+      epBackground(requireParam(effect, "background")), epBackgroundRegion(requireParam(effect, "backgroundRegion"))
++      epBackground(requireParam(effect, "background")), epBackgroundRegion(requireParam(effect, "backgroundRegion")),
++      epSoftness(requireParam(effect, "softness"))
 +{
 +    // gs_effect_loop() draws nothing when a technique is missing. The per-layer techniques are
 +    // checked by MPLSOpsEffect.
@@ -58416,6 +59356,23 @@ index 0000000..b607fc4
 +// them all. The passes of prepare() draw without blending into their targets; the draws use the caller's target,
 +// projection and blend state.
 +
++void MPLSOpsEffect::run(const StabilizeMaskOp &op) noexcept
++{
++    gs_enable_blending(false);
++    setTarget(textureOf(op.target), op.target.width, op.target.height);
++    while (gs_effect_loop(effect_.effect, "StabilizeMask"))
++    {
++        gs_effect_set_texture(effect_.epProbability, textureOf(op.probability));
++        gs_effect_set_texture(effect_.epMask, textureOf(op.last));
++        gs_effect_set_texture(effect_.epImage, nullptr);
++        gs_effect_set_texture(effect_.epBlurred, nullptr);
++        gs_effect_set_float(effect_.epStrength, op.history ? 1.0F : 0.0F);
++        gs_effect_set_int(effect_.epMaskWidth, static_cast<int>(op.probability.width));
++        gs_effect_set_int(effect_.epMaskHeight, static_cast<int>(op.probability.height));
++        gs_draw_sprite(nullptr, 0, op.target.width, op.target.height);
++    }
++}
++
 +void MPLSOpsEffect::run(const RefineMaskOp &op) noexcept
 +{
 +    gs_enable_blending(false);
@@ -58572,6 +59529,10 @@ index 0000000..b607fc4
 +        gs_effect_set_texture(effect_.epProbability, nullptr);
 +        gs_effect_set_texture(effect_.epGuide, nullptr);
 +        gs_effect_set_float(effect_.epThreshold, op.threshold);
++        gs_effect_set_float(effect_.epSoftness, op.softness);
++        vec2 halfPixel;
++        vec2_set(&halfPixel, 0.5F / static_cast<float>(op.frame.width), 0.5F / static_cast<float>(op.frame.height));
++        gs_effect_set_vec2(effect_.epHalfPixel, &halfPixel);
 +        gs_effect_set_vec4(effect_.epBackgroundRegion, &region);
 +        gs_draw_sprite(nullptr, 0, op.target.width, op.target.height);
 +    }
@@ -58593,6 +59554,10 @@ index 0000000..b607fc4
 +        gs_effect_set_texture(effect_.epProbability, nullptr);
 +        gs_effect_set_texture(effect_.epGuide, nullptr);
 +        gs_effect_set_float(effect_.epThreshold, op.threshold);
++        gs_effect_set_float(effect_.epSoftness, op.softness);
++        vec2 halfPixel;
++        vec2_set(&halfPixel, 0.5F / static_cast<float>(op.frame.width), 0.5F / static_cast<float>(op.frame.height));
++        gs_effect_set_vec2(effect_.epHalfPixel, &halfPixel);
 +        gs_draw_sprite(nullptr, 0, op.frame.width, op.frame.height);
 +    }
 +    gs_enable_framebuffer_srgb(previousFramebufferSrgb);
@@ -58636,10 +59601,10 @@ index 0000000..b607fc4
 +} // namespace BackgroundRemoval
 diff --git a/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSOpsEffect.hpp b/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSOpsEffect.hpp
 new file mode 100644
-index 0000000..fb8a321
+index 0000000..b4fb3c3
 --- /dev/null
 +++ b/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSOpsEffect.hpp
-@@ -0,0 +1,273 @@
+@@ -0,0 +1,275 @@
 +// SPDX-FileCopyrightText: 2026 Kaito Udagawa <umireon@kaito.tokyo>
 +//
 +// SPDX-License-Identifier: GPL-3.0-or-later
@@ -58740,6 +59705,7 @@ index 0000000..fb8a321
 +    gs_eparam_t *const epBoxRadius;
 +    gs_eparam_t *const epBackground;
 +    gs_eparam_t *const epBackgroundRegion;
++    gs_eparam_t *const epSoftness;
 +};
 +
 +/// The effect of MPLSOpsEffect, compiled on the first call inside the graphics context and shared by every pipeline;
@@ -58823,6 +59789,7 @@ index 0000000..fb8a321
 +    void run(const DeconvOp &op) override;
 +
 +    auto createImage(std::uint32_t width, std::uint32_t height, Format format) -> std::unique_ptr<Image> override;
++    void run(const StabilizeMaskOp &op) noexcept override;
 +    void run(const RefineMaskOp &op) noexcept override;
 +    void run(const CopyMaskOp &op) noexcept override;
 +    void run(const GuideOp &op) noexcept override;
@@ -60398,10 +61365,10 @@ index 0000000..b4d45e5
 +} // namespace BackgroundRemoval
 diff --git a/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSPipeline.cpp b/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSPipeline.cpp
 new file mode 100644
-index 0000000..a9e8df8
+index 0000000..4861334
 --- /dev/null
 +++ b/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSPipeline.cpp
-@@ -0,0 +1,265 @@
+@@ -0,0 +1,267 @@
 +// SPDX-FileCopyrightText: 2026 Kaito Udagawa <umireon@kaito.tokyo>
 +//
 +// SPDX-License-Identifier: GPL-3.0-or-later
@@ -60524,6 +61491,7 @@ index 0000000..a9e8df8
 +                                      : MPLSCompositor::MaskRefinement::kAverage);
 +    compositor_.setMaskThreshold(refineMask ? static_cast<float>(obs_data_get_double(settings_, kMaskThresholdKey))
 +                                            : MPLSCompositor::kForegroundThreshold);
++    compositor_.setEdgeSoftness(static_cast<float>(obs_data_get_double(settings_, kEdgeSoftnessKey)));
 +    replaceBackground_ = obs_data_get_bool(settings_, kReplaceBgKey);
 +    compositor_.setBlurEnabled(obs_data_get_bool(settings_, kBlurBgKey));
 +    compositor_.setBlurStrength(static_cast<float>(obs_data_get_double(settings_, kBlurBgFactorKey)));
@@ -60627,7 +61595,8 @@ index 0000000..a9e8df8
 +        // The first frame of a stream runs the network, and so does every frame the gate requests;
 +        // the others keep the probability of the last frame that ran it, in the same stream
 +        // (SP-00023).
-+        if (stream_.networkDue())
++        const bool changed = stream_.networkDue();
++        if (changed)
 +        {
 +            network_.infer();
 +            ++inferences_;
@@ -60635,7 +61604,7 @@ index 0000000..a9e8df8
 +        // Until the background image is loaded, and when it cannot be, the background is removed (SP-00001).
 +        background_ = MPLSOpsEffect::wrap(replaceBackground_ ? backgroundImage_.texture() : nullptr);
 +        compositor_.setBackground(background_.texture ? &background_ : nullptr);
-+        compositor_.prepare(MPLSOpsEffect::wrap(sourceTexture_.get()), MPLSOpsEffect::wrap(ops_.probability()));
++        compositor_.prepare(MPLSOpsEffect::wrap(sourceTexture_.get()), MPLSOpsEffect::wrap(ops_.probability()), changed);
 +        gs_stage_texture(inputStage_.get(), ops_.inputTexture());
 +        ++processedFrames_;
 +        stream_.frameProcessed(canvasFrameRate(), tolerance_);
@@ -64223,10 +65192,10 @@ index 0000000..5a625af
 +END_LOCALE(BnBdLocale)
 diff --git a/plugins/obs-backgroundremoval/src/PluginLocale/DeDeLocale.cpp b/plugins/obs-backgroundremoval/src/PluginLocale/DeDeLocale.cpp
 new file mode 100644
-index 0000000..15244a7
+index 0000000..92a47c8
 --- /dev/null
 +++ b/plugins/obs-backgroundremoval/src/PluginLocale/DeDeLocale.cpp
-@@ -0,0 +1,53 @@
+@@ -0,0 +1,55 @@
 +// SPDX-FileCopyrightText: 2026 Kaito Udagawa <umireon@kaito.tokyo>
 +//
 +// SPDX-License-Identifier: CC0-1.0
@@ -64262,7 +65231,8 @@ index 0000000..15244a7
 +TR(tMethod, "Methode")
 +TR(tMaskRefinementAverage, "Standard")
 +TR(tMaskRefinementGuidedFilter, "Haare und feine Kanten")
-+TR(tMaskThreshold, "Schwellenwert")
++TR(tMaskThreshold, "Rand weiter / enger")
++TR(tEdgeSoftness, "Kante weich")
 +TR(tLoadBudget, "Rechenaufwand")
 +
 +// MARK: Descriptions for plugin properties - Keep them clear and concise.
@@ -64272,6 +65242,7 @@ index 0000000..15244a7
 +TR(tStrengthDescription, "Wie stark weichgezeichnet wird. 0 lässt das Bild scharf. Standard ist 4.")
 +TR(tFocusRatioDescription, "Wo das Bild scharf bleibt: -100% hält dich scharf, 100% den Hintergrund. Standard ist -100%.")
 +TR(tMaskRefinementDescription, "Wie dein Umriss verfeinert wird. Standard glättet ihn, die zweite Methode folgt den Kanten im Bild, zum Beispiel Haaren.")
++TR(tEdgeSoftnessDescription, "Wie weich dein Umriss ausläuft. 0 schneidet hart ab. Standard ist 0,5.")
 +TR(tMaskThresholdDescription, "Senken, wenn dein Rand abgeschnitten wird. Erhöhen, wenn um dich herum Hintergrund durchscheint. Standard ist 0,5.")
 +TR(tLoadBudgetDescription, "Wie oft neu berechnet wird. Niedriger schont die Grafikkarte, höher folgt Bewegungen besser. Standard ist 0,5.")
 +
@@ -64793,10 +65764,10 @@ index 0000000..e01321b
 +} // namespace PluginLocale
 diff --git a/plugins/obs-backgroundremoval/src/PluginLocale/PluginLocale.hpp b/plugins/obs-backgroundremoval/src/PluginLocale/PluginLocale.hpp
 new file mode 100644
-index 0000000..695afba
+index 0000000..68164e0
 --- /dev/null
 +++ b/plugins/obs-backgroundremoval/src/PluginLocale/PluginLocale.hpp
-@@ -0,0 +1,112 @@
+@@ -0,0 +1,116 @@
 +// SPDX-FileCopyrightText: 2026 Kaito Udagawa <umireon@kaito.tokyo>
 +//
 +// SPDX-License-Identifier: CC0-1.0
@@ -64835,6 +65806,7 @@ index 0000000..695afba
 +struct tMaskRefinementGuidedFilter {};
 +struct tMaskThreshold {};
 +struct tLoadBudget {};
++struct tEdgeSoftness {};
 +
 +struct tPipelineDescription {};
 +struct tBackgroundImageDescription {};
@@ -64843,6 +65815,7 @@ index 0000000..695afba
 +struct tMaskRefinementDescription {};
 +struct tMaskThresholdDescription {};
 +struct tLoadBudgetDescription {};
++struct tEdgeSoftnessDescription {};
 +
 +struct tBackgroundImageFilter {};
 +
@@ -64872,6 +65845,7 @@ index 0000000..695afba
 +    virtual const char *tr(struct tMaskRefinementGuidedFilter) const noexcept = 0;
 +    virtual const char *tr(struct tMaskThreshold) const noexcept = 0;
 +    virtual const char *tr(struct tLoadBudget) const noexcept = 0;
++    virtual const char *tr(struct tEdgeSoftness) const noexcept { return "Edge Softness"; }
 +
 +    virtual const char *tr(struct tPipelineDescription) const noexcept = 0;
 +    virtual const char *tr(struct tBackgroundImageDescription) const noexcept = 0;
@@ -64880,6 +65854,7 @@ index 0000000..695afba
 +    virtual const char *tr(struct tMaskRefinementDescription) const noexcept = 0;
 +    virtual const char *tr(struct tMaskThresholdDescription) const noexcept = 0;
 +    virtual const char *tr(struct tLoadBudgetDescription) const noexcept = 0;
++    virtual const char *tr(struct tEdgeSoftnessDescription) const noexcept { return "How soft the outline of the person is. 0 cuts hard. The default is 0.5."; }
 +
 +    virtual const char *tr(struct tBackgroundImageFilter) const noexcept = 0;
 +};
@@ -72291,10 +73266,10 @@ index 0000000..c6cb384
 +}
 diff --git a/plugins/studio-motion/logo-stinger.c b/plugins/studio-motion/logo-stinger.c
 new file mode 100644
-index 0000000..ce226ca
+index 0000000..0a24267
 --- /dev/null
 +++ b/plugins/studio-motion/logo-stinger.c
-@@ -0,0 +1,663 @@
+@@ -0,0 +1,664 @@
 +#include <obs-module.h>
 +#include <graphics/image-file.h>
 +#include <util/platform.h>
@@ -72305,8 +73280,9 @@ index 0000000..ce226ca
 +
 +#define SOUND_RATE 48000
 +#define MATH_PI 3.14159265f
-+/* The sound is sent in small pieces that are this far ahead, monitoring cannot take it all at once */
-+#define SOUND_LEAD_NS 150000000ULL
++/* The sound is sent in small pieces that are this far ahead: monitoring can only take one second at once, but the
++ * picture may stand still for a moment while a scene is loaded */
++#define SOUND_LEAD_NS 700000000ULL
 +
 +struct stinger {
 +	obs_source_t *source;
@@ -72960,10 +73936,10 @@ index 0000000..ce226ca
 +};
 diff --git a/plugins/studio-motion/motion-source.c b/plugins/studio-motion/motion-source.c
 new file mode 100644
-index 0000000..9f4858a
+index 0000000..48e4e9b
 --- /dev/null
 +++ b/plugins/studio-motion/motion-source.c
-@@ -0,0 +1,755 @@
+@@ -0,0 +1,790 @@
 +#include <obs-module.h>
 +#include <graphics/image-file.h>
 +#include <util/dstr.h>
@@ -73007,6 +73983,9 @@ index 0000000..9f4858a
 +	/* text */
 +	obs_source_t *text;
 +	DARRAY(char *) lines;
++	/* One hidden text per line, only until its size is known */
++	DARRAY(obs_source_t *) measures;
++	int measure_ticks;
 +	size_t line;
 +	size_t typed;
 +	bool deleting;
@@ -73074,6 +74053,13 @@ index 0000000..9f4858a
 +	obs_data_release(settings);
 +}
 +
++static void clear_measures(struct motion *m)
++{
++	for (size_t i = 0; i < m->measures.num; i++)
++		obs_source_release(m->measures.array[i]);
++	da_free(m->measures);
++}
++
 +static void clear_lines(struct motion *m)
 +{
 +	for (size_t i = 0; i < m->lines.num; i++)
@@ -73114,11 +74100,11 @@ index 0000000..9f4858a
 +	obs_data_set_int(child, "opacity", 100);
 +	obs_data_set_string(child, "text", text);
 +	obs_source_update(m->text, child);
-+	obs_data_release(child);
 +	obs_data_release(font);
 +
 +	dstr_free(&m->shown);
 +	clear_lines(m);
++	clear_measures(m);
 +
 +	m->type_speed = (float)obs_data_get_double(settings, "type_speed");
 +	m->hold = (float)obs_data_get_double(settings, "hold");
@@ -73128,6 +74114,7 @@ index 0000000..9f4858a
 +		dstr_copy(&m->shown, text);
 +		m->text_cx = 0;
 +		m->text_cy = 0;
++		obs_data_release(child);
 +		return;
 +	}
 +
@@ -73151,20 +74138,43 @@ index 0000000..9f4858a
 +		da_push_back(m->lines, &copy);
 +	}
 +
-+	/* The source keeps the size of the finished text, otherwise it would jump around */
-+	m->text_cx = 0;
-+	m->text_cy = 0;
++	/* The source keeps the size of the finished text, otherwise it would jump around. A text only knows its size
++	 * after the next frame, so this is finished in measure_lines(). */
 +	for (size_t i = 0; i < m->lines.num; i++) {
-+		show_text(m, m->lines.array[i]);
-+		const uint32_t cx = obs_source_get_base_width(m->text);
-+		const uint32_t cy = obs_source_get_base_height(m->text);
-+		if (cx > m->text_cx)
-+			m->text_cx = cx;
-+		if (cy > m->text_cy)
-+			m->text_cy = cy;
++		obs_data_t *line = obs_data_create();
++		obs_data_apply(line, child);
++		obs_data_set_string(line, "text", m->lines.array[i]);
++		obs_source_t *measure =
++			obs_source_create_private(obs_source_get_id(m->text), "studio_text_size", line);
++		obs_data_release(line);
++		if (measure)
++			da_push_back(m->measures, &measure);
 +	}
++	m->measure_ticks = 0;
++	obs_data_release(child);
 +	restart_typing(m);
 +	show_text(m, "");
++}
++
++/* Returns false while the size of the lines is still unknown */
++static bool measure_lines(struct motion *m)
++{
++	if (!m->measures.num)
++		return true;
++	if (++m->measure_ticks < 4)
++		return false;
++
++	uint32_t cx = 0, cy = 0;
++	for (size_t i = 0; i < m->measures.num; i++) {
++		const uint32_t line_cx = obs_source_get_base_width(m->measures.array[i]);
++		const uint32_t line_cy = obs_source_get_base_height(m->measures.array[i]);
++		cx = line_cx > cx ? line_cx : cx;
++		cy = line_cy > cy ? line_cy : cy;
++	}
++	clear_measures(m);
++	m->text_cx = cx;
++	m->text_cy = cy;
++	return true;
 +}
 +
 +static void tick_typing(struct motion *m, float seconds)
@@ -73303,6 +74313,7 @@ index 0000000..9f4858a
 +	if (m->text)
 +		obs_source_release(m->text);
 +	clear_lines(m);
++	clear_measures(m);
 +	dstr_free(&m->shown);
 +
 +	obs_enter_graphics();
@@ -73385,7 +74396,7 @@ index 0000000..9f4858a
 +		m->entry_time += seconds;
 +
 +	if (m->is_text) {
-+		if (m->style == STYLE_TYPE)
++		if (m->style == STYLE_TYPE && measure_lines(m))
 +			tick_typing(m, seconds * m->speed);
 +	} else if (m->image_loaded && m->image.is_animated_gif) {
 +		if (gs_image_file_ex_tick(&m->image, (uint64_t)(seconds * m->speed * 1000000000.0f))) {
@@ -76658,10 +77669,10 @@ HcmV?d00001
 
 diff --git a/studio/installer.nsi b/studio/installer.nsi
 new file mode 100644
-index 0000000..efdff2f
+index 0000000..2ac11ee
 --- /dev/null
 +++ b/studio/installer.nsi
-@@ -0,0 +1,167 @@
+@@ -0,0 +1,173 @@
 +﻿; Installer of STREAMCORE STUDIO
 +; makensis -DSOURCE=<folder> -DOUTPUT=<file> -DBUILD=<number> -DVERSION=<x.y.z> installer.nsi
 +Unicode true
@@ -76811,6 +77822,12 @@ index 0000000..efdff2f
 +
 +Section "Uninstall"
 +  !insertmacro WaitUntilClosed
++
++  ; The virtual camera belongs to all users, so removing it needs an administrator
++  IfSilent nocamera
++  IfFileExists "$PROGRAMFILES64\STREAMCORE STUDIO Camera\*.*" 0 nocamera
++    ExecShellWait "runas" "$SYSDIR\cmd.exe" '/d /c ""$INSTDIR\data\obs-studio\studio-camera.cmd" uninstall"' SW_HIDE
++  nocamera:
 +
 +  ; Only removes what belongs to the program, in case it was installed next to other files
 +  RMDir /r "$INSTDIR\bin"
@@ -77150,18 +78167,63 @@ index 707f43f..ca05337 100644
  	WId handle = window->winId();
  	QSize size = this->size();
 diff --git a/plugins/obs-websocket/src/websocketserver/WebSocketServer.cpp b/plugins/obs-websocket/src/websocketserver/WebSocketServer.cpp
-index 42a0b28..57097fa 100644
+index 42a0b28..4d47306 100644
 --- a/plugins/obs-websocket/src/websocketserver/WebSocketServer.cpp
 +++ b/plugins/obs-websocket/src/websocketserver/WebSocketServer.cpp
-@@ -67,6 +67,7 @@ void WebSocketServer::ServerRunner()
+@@ -17,6 +17,7 @@ You should have received a copy of the GNU General Public License along
+ with this program. If not, see <https://www.gnu.org/licenses/>
+ */
+ 
++#include <QTimer>
+ #include <chrono>
+ #include <thread>
+ #include <QDateTime>
+@@ -67,6 +68,22 @@ void WebSocketServer::ServerRunner()
  		blog(LOG_ERROR, "[WebSocketServer::ServerRunner] websocketpp instance returned an error");
  	}
  	blog(LOG_INFO, "[WebSocketServer::ServerRunner] IO thread exited.");
 +	_serverRunning = false;
++}
++
++// Right after an update the port can still be in use for a moment. Without another try, nothing could connect until the
++// next start of the program.
++void WebSocketServer::RetryStart()
++{
++	if (_listenRetries >= 20)
++		return;
++	_listenRetries++;
++
++	QTimer::singleShot(3000, this, [this]() {
++		auto conf = GetConfig();
++		if (conf && conf->ServerEnabled && !_server.is_listening())
++			Start();
++	});
  }
  
  void WebSocketServer::Start()
-@@ -120,6 +121,7 @@ void WebSocketServer::Start()
+@@ -99,6 +116,14 @@ void WebSocketServer::Start()
+ 
+ 	_server.reset();
+ 
++#ifdef _WIN32
++	// Programs started by this one must not keep the port occupied after it has been closed
++	_server.set_tcp_pre_bind_handler([](auto acceptor) {
++		SetHandleInformation(reinterpret_cast<HANDLE>(acceptor->native_handle()), HANDLE_FLAG_INHERIT, 0);
++		return websocketpp::lib::error_code();
++	});
++#endif
++
+ 	websocketpp::lib::error_code errorCode;
+ 	if (conf->Ipv4Only) {
+ 		blog(LOG_INFO, "[WebSocketServer::Start] Locked to IPv4 bindings");
+@@ -115,11 +140,14 @@ void WebSocketServer::Start()
+ 	if (errorCode) {
+ 		std::string errorCodeMessage = errorCode.message();
+ 		blog(LOG_INFO, "[WebSocketServer::Start] Listen failed: %s", errorCodeMessage.c_str());
++		RetryStart();
+ 		return;
+ 	}
++	_listenRetries = 0;
  
  	_server.start_accept();
  
@@ -77169,7 +78231,7 @@ index 42a0b28..57097fa 100644
  	_serverThread = std::thread(&WebSocketServer::ServerRunner, this);
  
  	blog(LOG_INFO, "[WebSocketServer::Start] Server started successfully on port %d. Possible connect address: %s",
-@@ -155,11 +157,22 @@ void WebSocketServer::Stop()
+@@ -155,11 +183,22 @@ void WebSocketServer::Stop()
  	_threadPool.waitForDone();
  
  	// This can delay the thread that it is running on. Bad but kinda required.
@@ -77194,14 +78256,16 @@ index 42a0b28..57097fa 100644
  }
  
 diff --git a/plugins/obs-websocket/src/websocketserver/WebSocketServer.h b/plugins/obs-websocket/src/websocketserver/WebSocketServer.h
-index 6bb406b..0caba62 100644
+index 6bb406b..1946668 100644
 --- a/plugins/obs-websocket/src/websocketserver/WebSocketServer.h
 +++ b/plugins/obs-websocket/src/websocketserver/WebSocketServer.h
-@@ -90,6 +90,7 @@ private:
+@@ -90,6 +90,9 @@ private:
  	QThreadPool _threadPool;
  
  	std::thread _serverThread;
 +	std::atomic<bool> _serverRunning = false;
++	int _listenRetries = 0;
++	void RetryStart();
  	websocketpp::server<websocketpp::config::asio> _server;
  
  	std::string _authenticationSecret;
