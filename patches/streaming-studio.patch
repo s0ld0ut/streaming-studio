@@ -4785,10 +4785,16 @@ index 0000000..efe2bef
 +- **Roy Shilkrot, Kaito Udagawa** – Webcam-Hintergrund entfernen
 diff --git a/frontend/data/NEUERUNGEN.txt b/frontend/data/NEUERUNGEN.txt
 new file mode 100644
-index 0000000..fa7dc0b
+index 0000000..f80ef59
 --- /dev/null
 +++ b/frontend/data/NEUERUNGEN.txt
-@@ -0,0 +1,84 @@
+@@ -0,0 +1,90 @@
++# Version 0.0.7 – Discord erkennt STREAMCORE STUDIO
++
++Behoben:
++
++- Discord ging trotz des letzten Updates nicht von selbst in den Streamer-Modus
++
 +# Version 0.0.6 – Discord schützt dich automatisch, Webcam verbessert
 +
 +Neu:
@@ -79519,11 +79525,11 @@ index b48fbc2..5464a96 100644
  		if (input->active) {
 diff --git a/studio/discord/CMakeLists.txt b/studio/discord/CMakeLists.txt
 new file mode 100644
-index 0000000..ed61128
+index 0000000..e012d7f
 --- /dev/null
 +++ b/studio/discord/CMakeLists.txt
 @@ -0,0 +1,8 @@
-+# Discord turns on its streamer mode while a program with the name of OBS Studio runs. This one only waits.
++# Discord turns on its streamer mode while a program with the name of OBS Studio has a window. This one only waits.
 +add_executable(studio-discord WIN32 discord.c discord.rc)
 +target_compile_definitions(studio-discord PRIVATE UNICODE _UNICODE)
 +set_target_properties(
@@ -79533,17 +79539,44 @@ index 0000000..ed61128
 +install(TARGETS studio-discord RUNTIME DESTINATION bin/64bit/discord)
 diff --git a/studio/discord/discord.c b/studio/discord/discord.c
 new file mode 100644
-index 0000000..9cefa35
+index 0000000..42f9a11
 --- /dev/null
 +++ b/studio/discord/discord.c
-@@ -0,0 +1,21 @@
+@@ -0,0 +1,58 @@
 +#include <windows.h>
 +#include <wchar.h>
 +
-+/* Sleeps until the process with the given number has ended. Its name is all that Discord needs. */
++static LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
++{
++	if (message == WM_DESTROY) {
++		PostQuitMessage(0);
++		return 0;
++	}
++	return DefWindowProcW(window, message, wparam, lparam);
++}
++
++/* Discord skips every program without a visible window, and layered (transparent) ones do not count. This one is
++ * visible to Windows, but lies far outside of all screens and is in neither the taskbar nor Alt+Tab. */
++static void create_window(HINSTANCE instance)
++{
++	WNDCLASSW info = {0};
++	info.lpfnWndProc = window_proc;
++	info.hInstance = instance;
++	info.lpszClassName = L"StreamcoreStudioDiscord";
++	RegisterClassW(&info);
++
++	HWND window = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, info.lpszClassName, L"STREAMCORE STUDIO",
++				      WS_POPUP | WS_DISABLED, -32000, -32000, 1, 1, NULL, NULL, instance, NULL);
++	if (window)
++		ShowWindow(window, SW_SHOWNOACTIVATE);
++	/* The first call can be overridden by what the starting program asked for */
++	if (window && !IsWindowVisible(window))
++		ShowWindow(window, SW_SHOWNOACTIVATE);
++}
++
++/* Sleeps until the process with the given number has ended. Discord needs its name and its window. */
 +int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR args, int show)
 +{
-+	(void)instance;
 +	(void)previous;
 +	(void)show;
 +
@@ -79552,9 +79585,19 @@ index 0000000..9cefa35
 +	if (!program)
 +		return 1;
 +
++	create_window(instance);
++
 +	/* Nothing of what was needed for starting is used again */
 +	SetProcessWorkingSetSize(GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1);
-+	WaitForSingleObject(program, INFINITE);
++
++	while (MsgWaitForMultipleObjects(1, &program, FALSE, INFINITE, QS_ALLINPUT) == WAIT_OBJECT_0 + 1) {
++		MSG message;
++		while (PeekMessageW(&message, NULL, 0, 0, PM_REMOVE)) {
++			if (message.message == WM_QUIT)
++				return 0;
++			DispatchMessageW(&message);
++		}
++	}
 +	CloseHandle(program);
 +	return 0;
 +}
@@ -82774,10 +82817,10 @@ index 0000000..5259dbd
 +Write-Output "$title ist veröffentlicht"
 diff --git a/studio/test.ps1 b/studio/test.ps1
 new file mode 100644
-index 0000000..d7a6bf7
+index 0000000..6e5e9bd
 --- /dev/null
 +++ b/studio/test.ps1
-@@ -0,0 +1,69 @@
+@@ -0,0 +1,70 @@
 +# Tries out the finished files the way a user would. A version that fails here is not published.
 +param([Parameter(Mandatory)][string]$Source, [Parameter(Mandatory)][string]$Dist)
 +$ErrorActionPreference = 'Stop'
@@ -82818,6 +82861,7 @@ index 0000000..d7a6bf7
 +    if (-not $p) { Write-Output "::warning::$exe hat sich beendet"; continue }
 +    Write-Output 'Programm läuft'
 +    if (-not (Get-Process obs64 -ErrorAction SilentlyContinue)) { Write-Output '::warning::Das Hilfsprogramm für Discord läuft nicht' }
++    elseif ((Get-Process obs64)[0].MainWindowHandle -eq 0) { Write-Output '::warning::Discord sieht das Hilfsprogramm nicht, weil sein Fenster fehlt' }
 +    [void]$p.CloseMainWindow()
 +    if (-not $p.WaitForExit(60000)) { $p.Kill($true); $p.WaitForExit(); Write-Output '::warning::Programm musste beendet werden' }
 +    # It would lock its file during an update
