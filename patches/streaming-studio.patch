@@ -78167,7 +78167,7 @@ index 707f43f..ca05337 100644
  	WId handle = window->winId();
  	QSize size = this->size();
 diff --git a/plugins/obs-websocket/src/websocketserver/WebSocketServer.cpp b/plugins/obs-websocket/src/websocketserver/WebSocketServer.cpp
-index 42a0b28..4d47306 100644
+index 42a0b28..7c3b4d9 100644
 --- a/plugins/obs-websocket/src/websocketserver/WebSocketServer.cpp
 +++ b/plugins/obs-websocket/src/websocketserver/WebSocketServer.cpp
 @@ -17,6 +17,7 @@ You should have received a copy of the GNU General Public License along
@@ -78201,14 +78201,15 @@ index 42a0b28..4d47306 100644
  }
  
  void WebSocketServer::Start()
-@@ -99,6 +116,14 @@ void WebSocketServer::Start()
+@@ -99,6 +116,15 @@ void WebSocketServer::Start()
  
  	_server.reset();
  
 +#ifdef _WIN32
 +	// Programs started by this one must not keep the port occupied after it has been closed
-+	_server.set_tcp_pre_bind_handler([](auto acceptor) {
-+		SetHandleInformation(reinterpret_cast<HANDLE>(acceptor->native_handle()), HANDLE_FLAG_INHERIT, 0);
++	_server.set_tcp_pre_bind_handler([](websocketpp::lib::shared_ptr<websocketpp::lib::asio::ip::tcp::acceptor> acceptor) {
++		const SOCKET listener = acceptor->native_handle();
++		SetHandleInformation(reinterpret_cast<HANDLE>(listener), HANDLE_FLAG_INHERIT, 0);
 +		return websocketpp::lib::error_code();
 +	});
 +#endif
@@ -78216,7 +78217,7 @@ index 42a0b28..4d47306 100644
  	websocketpp::lib::error_code errorCode;
  	if (conf->Ipv4Only) {
  		blog(LOG_INFO, "[WebSocketServer::Start] Locked to IPv4 bindings");
-@@ -115,11 +140,14 @@ void WebSocketServer::Start()
+@@ -115,11 +141,14 @@ void WebSocketServer::Start()
  	if (errorCode) {
  		std::string errorCodeMessage = errorCode.message();
  		blog(LOG_INFO, "[WebSocketServer::Start] Listen failed: %s", errorCodeMessage.c_str());
@@ -78231,7 +78232,7 @@ index 42a0b28..4d47306 100644
  	_serverThread = std::thread(&WebSocketServer::ServerRunner, this);
  
  	blog(LOG_INFO, "[WebSocketServer::Start] Server started successfully on port %d. Possible connect address: %s",
-@@ -155,11 +183,22 @@ void WebSocketServer::Stop()
+@@ -155,11 +184,22 @@ void WebSocketServer::Stop()
  	_threadPool.waitForDone();
  
  	// This can delay the thread that it is running on. Bad but kinda required.
