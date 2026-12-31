@@ -22,16 +22,17 @@ index e7c7cd4..0e7b732 100644
  !/test
  !.cirrus.xml
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 7ae5611..e8257eb 100644
+index 7ae5611..de495cd 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -35,3 +35,7 @@ add_subdirectory(test/test-input)
+@@ -35,3 +35,8 @@ add_subdirectory(test/test-input)
  add_subdirectory(frontend)
  
  message_configuration()
 +
 +if(OS_WINDOWS)
 +  add_subdirectory(studio/launcher)
++  add_subdirectory(studio/discord)
 +endif()
 diff --git a/CMakePresets.json b/CMakePresets.json
 index 9993474..e64690a 100644
@@ -352,10 +353,10 @@ index ec1c96c..657425f 100644
 +    dialogs/TwitchStatsSetup.hpp
  )
 diff --git a/frontend/cmake/ui-utility.cmake b/frontend/cmake/ui-utility.cmake
-index 387385d..83a0c35 100644
+index 387385d..16c3dd1 100644
 --- a/frontend/cmake/ui-utility.cmake
 +++ b/frontend/cmake/ui-utility.cmake
-@@ -43,6 +43,18 @@ target_sources(
+@@ -43,6 +43,20 @@ target_sources(
      utility/QuickTransition.hpp
      utility/RemoteTextThread.cpp
      utility/RemoteTextThread.hpp
@@ -363,6 +364,8 @@ index 387385d..83a0c35 100644
 +    utility/StreamReport.hpp
 +    utility/StudioBackup.cpp
 +    utility/StudioBackup.hpp
++    utility/StudioDiscord.cpp
++    utility/StudioDiscord.hpp
 +    utility/StudioElevation.cpp
 +    utility/StudioElevation.hpp
 +    utility/StudioMigration.cpp
@@ -4782,10 +4785,22 @@ index 0000000..efe2bef
 +- **Roy Shilkrot, Kaito Udagawa** – Webcam-Hintergrund entfernen
 diff --git a/frontend/data/NEUERUNGEN.txt b/frontend/data/NEUERUNGEN.txt
 new file mode 100644
-index 0000000..16d22cb
+index 0000000..fa7dc0b
 --- /dev/null
 +++ b/frontend/data/NEUERUNGEN.txt
-@@ -0,0 +1,72 @@
+@@ -0,0 +1,84 @@
++# Version 0.0.6 – Discord schützt dich automatisch, Webcam verbessert
++
++Neu:
++
++- Discord geht von selbst in den Streamer-Modus, sobald STREAMCORE STUDIO offen ist, genau wie bei OBS Studio
++- „Virtuelle Kamera entfernen“ im Menü „Werkzeuge“
++
++Verbessert:
++
++- Findet Windows deine Webcam nicht, steht das jetzt in ihren Eigenschaften, mit einem Tipp
++- Die eigene virtuelle Kamera lässt sich nicht mehr aus Versehen als Webcam auswählen
++
 +# Version 0.0.5 – Text ausrichten und aufgeräumte Neuigkeiten
 +
 +Neu:
@@ -4860,7 +4875,7 @@ index 0000000..16d22cb
 +- Neuer Autoren-Text im Fenster „Über“
 diff --git a/frontend/data/SUCHWORTE.txt b/frontend/data/SUCHWORTE.txt
 new file mode 100644
-index 0000000..8b9c68c
+index 0000000..7d365ed
 --- /dev/null
 +++ b/frontend/data/SUCHWORTE.txt
 @@ -0,0 +1,77 @@
@@ -4873,7 +4888,7 @@ index 0000000..8b9c68c
 +menue:studioTwitch = chat feed zuschauer verbinden konto docks statistik
 +menue:studioTwitchLog = bericht follower anmelden konto
 +menue:studioReports = statistik auswertung ausfälle verlust protokoll nach dem stream
-+menue:studioCamera = discord zoom webcam teams kamera zeigen
++menue:studioCamera = discord zoom webcam teams kamera zeigen deaktivieren ausschalten entfernen löschen
 +menue:studioBackupCreate = backup speichern sichern export neuer pc umziehen kopie
 +menue:studioBackupLoad = backup wiederherstellen zurückholen import laden alles weg verloren neuer pc
 +menue:studioPriority = ruckelt ruckeln laggt gpu spiel vorrang priorität auslastung überlastet
@@ -5040,7 +5055,7 @@ index 0000000..9b2ca37
 +FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 +OTHER DEALINGS IN THE FONT SOFTWARE.
 diff --git a/frontend/data/locale/de-DE.ini b/frontend/data/locale/de-DE.ini
-index 537bf86..b80a4c0 100644
+index 537bf86..f0c852c 100644
 --- a/frontend/data/locale/de-DE.ini
 +++ b/frontend/data/locale/de-DE.ini
 @@ -65,7 +65,7 @@ Copy="Kopieren"
@@ -5346,7 +5361,7 @@ index 537bf86..b80a4c0 100644
  PluginManager.Section.Missing.Title="Fehlend"
  PluginManager.Section.Missing.Description="Diese Plugins wurden zuvor installiert, können aber nicht mehr gefunden werden."
  PluginManager.Button.Enable="Plugin \"%1\" aktivieren"
-@@ -1358,3 +1358,210 @@ EncoderMissing.NVENC.Reason.DriverOutdated="Veraltete Grafiktreiber"
+@@ -1358,3 +1358,216 @@ EncoderMissing.NVENC.Reason.DriverOutdated="Veraltete Grafiktreiber"
  EncoderMissing.NVENC.Reason.NoSupportedDevices="Keine NVIDIA-Geräte mit NVENC-Unterstützung gefunden"
  EncoderMissing.NVENC.Reason.SessionLimitExceeded="Kodierer-Sitzungslimit überschritten"
  EncoderMissing.NVENC.Reason.AV1Unsupported="Die AV1-Kodierung wird von keiner installierten NVIDIA-Grafikkarte unterstützt"
@@ -5557,8 +5572,14 @@ index 537bf86..b80a4c0 100644
 +StudioSearch.AudioFilter="Filter für Ton"
 +StudioSearch.VideoFilter="Filter für Bild"
 +StudioSearch.ChooseSource="So bekommst du den Filter „%1“:\n\n1. Klick links deine Quelle an, zum Beispiel deine Webcam.\n2. Klick unter der Vorschau auf „Filter“.\n3. Klick auf das Plus und wähle „%1“."
++StudioCamera.Remove.Menu="Virtuelle Kamera entfernen"
++StudioCamera.Remove.Text="Die virtuelle Kamera wird aus Windows entfernt. Discord oder Zoom zeigen sie dann nicht mehr an. Deine echte Webcam bleibt, wie sie ist.\n\nDu kannst sie jederzeit wieder einrichten.\n\nJetzt entfernen?"
++StudioCamera.Remove.Active="Die virtuelle Kamera läuft gerade. Klick zuerst auf „Virtuelle Kamera beenden“."
++StudioCamera.Remove.Failed="Die virtuelle Kamera konnte nicht entfernt werden. Hast du die Frage von Windows mit „Ja“ beantwortet?"
++StudioCamera.Remove.Restart="Die virtuelle Kamera ist entfernt. Damit ihr Knopf verschwindet, muss das Programm neu starten.\n\nJetzt neu starten?"
++StudioCamera.Remove.Later="Die virtuelle Kamera ist entfernt. Ihr Knopf verschwindet nach dem nächsten Start."
 diff --git a/frontend/data/locale/en-US.ini b/frontend/data/locale/en-US.ini
-index 3046ec3..2facd47 100644
+index 3046ec3..3810fd2 100644
 --- a/frontend/data/locale/en-US.ini
 +++ b/frontend/data/locale/en-US.ini
 @@ -77,7 +77,7 @@ Copy="Copy"
@@ -5863,7 +5884,7 @@ index 3046ec3..2facd47 100644
  PluginManager.Section.Missing.Title="Missing"
  PluginManager.Section.Missing.Description="These plugins were previously installed but can no longer be found."
  PluginManager.Button.Enable="Enable %1 plugin"
-@@ -1727,3 +1727,210 @@ EncoderMissing.NVENC.Reason.DriverOutdated="Outdated driver"
+@@ -1727,3 +1727,216 @@ EncoderMissing.NVENC.Reason.DriverOutdated="Outdated driver"
  EncoderMissing.NVENC.Reason.NoSupportedDevices="No NVIDIA devices with NVENC support found"
  EncoderMissing.NVENC.Reason.SessionLimitExceeded="Encoder session limit exceeded"
  EncoderMissing.NVENC.Reason.AV1Unsupported="AV1 encoding is not supported by any of the system's NVIDIA GPUs"
@@ -6074,12 +6095,18 @@ index 3046ec3..2facd47 100644
 +StudioSearch.AudioFilter="Audio filter"
 +StudioSearch.VideoFilter="Video filter"
 +StudioSearch.ChooseSource="How to get the filter “%1”:\n\n1. Click your source on the left, for example your webcam.\n2. Click “Filters” below the preview.\n3. Click the plus and choose “%1”."
++StudioCamera.Remove.Menu="Remove Virtual Camera"
++StudioCamera.Remove.Text="The virtual camera will be removed from Windows. Discord or Zoom will no longer show it. Your real webcam stays as it is.\n\nYou can set it up again at any time.\n\nRemove it now?"
++StudioCamera.Remove.Active="The virtual camera is running. Click “Stop Virtual Camera” first."
++StudioCamera.Remove.Failed="The virtual camera could not be removed. Did you answer the question of Windows with “Yes”?"
++StudioCamera.Remove.Restart="The virtual camera is removed. The program has to restart before its button disappears.\n\nRestart now?"
++StudioCamera.Remove.Later="The virtual camera is removed. Its button disappears after the next start."
 diff --git a/frontend/data/studio-camera.cmd b/frontend/data/studio-camera.cmd
 new file mode 100644
-index 0000000..353349b
+index 0000000..9a9e06f
 --- /dev/null
 +++ b/frontend/data/studio-camera.cmd
-@@ -0,0 +1,26 @@
+@@ -0,0 +1,29 @@
 +@echo off
 +rem Registers the virtual camera in Windows (install) or removes it again (uninstall). Needs an administrator.
 +setlocal
@@ -6104,7 +6131,10 @@ index 0000000..353349b
 +if not exist "%DIR%" exit /b 0
 +"%SYS%\regsvr32.exe" /u /s "%DIR%\obs-virtualcam-module32.dll"
 +"%SYS%\regsvr32.exe" /u /s "%DIR%\obs-virtualcam-module64.dll"
-+rmdir /s /q "%DIR%"
++rem Files that another program still uses stay, they do nothing any more
++rmdir /s /q "%DIR%" >nul 2>nul
++"%SYS%\reg.exe" query "%KEY%" >nul 2>nul
++if not errorlevel 1 exit /b 1
 +exit /b 0
 diff --git a/frontend/data/themes/Neon/checkbox_checked.svg b/frontend/data/themes/Neon/checkbox_checked.svg
 new file mode 100644
@@ -28846,6 +28876,67 @@ index 0000000..1715686
 +QString prepare(const QString &path, Progress &progress);
 +void finishPrepared();
 +} // namespace StudioBackup
+diff --git a/frontend/utility/StudioDiscord.cpp b/frontend/utility/StudioDiscord.cpp
+new file mode 100644
+index 0000000..a9c2bf1
+--- /dev/null
++++ b/frontend/utility/StudioDiscord.cpp
+@@ -0,0 +1,41 @@
++#include "StudioDiscord.hpp"
++
++#include <util/base.h>
++
++#ifdef _WIN32
++#include <Windows.h>
++
++#include <string>
++#endif
++
++void StudioDiscord::start()
++{
++#ifdef _WIN32
++	/* Discord only knows the names of a few programs. The helper has one of them and ends together with this
++	 * process, even after a crash. */
++	std::wstring folder(32768, L'\0');
++	folder.resize(GetModuleFileNameW(nullptr, folder.data(), DWORD(folder.size())));
++	const size_t slash = folder.find_last_of(L'\\');
++	if (slash == std::wstring::npos) {
++		return;
++	}
++	folder = folder.substr(0, slash) + L"\\discord";
++
++	const std::wstring file = folder + L"\\obs64.exe";
++	std::wstring command = L"\"" + file + L"\" " + std::to_wstring(GetCurrentProcessId());
++
++	STARTUPINFOW startup = {};
++	startup.cb = sizeof(startup);
++	/* Otherwise the mouse pointer would show that something is loading */
++	startup.dwFlags = STARTF_FORCEOFFFEEDBACK;
++	PROCESS_INFORMATION process = {};
++	if (!CreateProcessW(file.c_str(), command.data(), nullptr, nullptr, FALSE, IDLE_PRIORITY_CLASS, nullptr,
++			    folder.c_str(), &startup, &process)) {
++		blog(LOG_WARNING, "[discord] Helper for the streamer mode did not start: %lu", GetLastError());
++		return;
++	}
++	CloseHandle(process.hThread);
++	CloseHandle(process.hProcess);
++	blog(LOG_INFO, "[discord] Helper for the streamer mode started");
++#endif
++}
+diff --git a/frontend/utility/StudioDiscord.hpp b/frontend/utility/StudioDiscord.hpp
+new file mode 100644
+index 0000000..519695e
+--- /dev/null
++++ b/frontend/utility/StudioDiscord.hpp
+@@ -0,0 +1,8 @@
++#pragma once
++
++namespace StudioDiscord {
++
++/* Lets Discord turn on its streamer mode, as it does for OBS Studio, until this program ends */
++void start();
++
++} // namespace StudioDiscord
 diff --git a/frontend/utility/StudioElevation.cpp b/frontend/utility/StudioElevation.cpp
 new file mode 100644
 index 0000000..bfed9d4
@@ -30212,20 +30303,21 @@ index 1cb1ef0..b6966c7 100644
  	}
  
 diff --git a/frontend/widgets/OBSBasic.cpp b/frontend/widgets/OBSBasic.cpp
-index 049a8b8..60f5ba5 100644
+index 049a8b8..886c438 100644
 --- a/frontend/widgets/OBSBasic.cpp
 +++ b/frontend/widgets/OBSBasic.cpp
-@@ -18,6 +18,9 @@
+@@ -18,6 +18,10 @@
  ******************************************************************************/
  
  #include "OBSBasic.hpp"
 +
++#include <utility/StudioDiscord.hpp>
 +#include <utility/StreamReport.hpp>
 +#include <utility/StudioUpdater.hpp>
  #include "ui-config.h"
  
  #include "ColorSelect.hpp"
-@@ -337,8 +340,9 @@ OBSBasic::OBSBasic(QWidget *parent) : OBSMainWindow(parent), undo_s(ui), ui(new
+@@ -337,8 +341,9 @@ OBSBasic::OBSBasic(QWidget *parent) : OBSMainWindow(parent), undo_s(ui), ui(new
  	installEventFilter(shortcutFilter);
  
  	stringstream name;
@@ -30236,7 +30328,7 @@ index 049a8b8..60f5ba5 100644
  	blog(LOG_INFO, "---------------------------------");
  
  	UpdateTitleBar();
-@@ -457,8 +461,6 @@ OBSBasic::OBSBasic(QWidget *parent) : OBSMainWindow(parent), undo_s(ui), ui(new
+@@ -457,8 +462,6 @@ OBSBasic::OBSBasic(QWidget *parent) : OBSMainWindow(parent), undo_s(ui), ui(new
  	QPoint newPos = curPos + statsDockPos;
  	statsDock->move(newPos);
  
@@ -30245,7 +30337,7 @@ index 049a8b8..60f5ba5 100644
  	ui->previewDisabledWidget->setContextMenuPolicy(Qt::CustomContextMenu);
  	connect(ui->enablePreviewButton, &QPushButton::clicked, this, &OBSBasic::TogglePreview);
  
-@@ -1102,6 +1104,16 @@ void OBSBasic::OBSInit()
+@@ -1102,6 +1105,16 @@ void OBSBasic::OBSInit()
  					      this);
  		ui->menuDocks->insertAction(ui->scenesDock->toggleViewAction(), action);
  		connect(action, &QAction::triggered, this, &OBSBasic::ManageExtraBrowserDocks);
@@ -30262,7 +30354,7 @@ index 049a8b8..60f5ba5 100644
  		ui->menuDocks->insertSeparator(ui->scenesDock->toggleViewAction());
  
  		LoadExtraBrowserDocks();
-@@ -1115,6 +1127,8 @@ void OBSBasic::OBSInit()
+@@ -1115,6 +1128,8 @@ void OBSBasic::OBSInit()
  	}
  #endif
  
@@ -30271,7 +30363,7 @@ index 049a8b8..60f5ba5 100644
  	const char *dockStateStr = config_get_string(App()->GetUserConfig(), "BasicWindow", "DockState");
  
  	if (!dockStateStr) {
-@@ -1123,6 +1137,8 @@ void OBSBasic::OBSInit()
+@@ -1123,6 +1138,8 @@ void OBSBasic::OBSInit()
  		QByteArray dockState = QByteArray::fromBase64(QByteArray(dockStateStr));
  		if (!restoreState(dockState)) {
  			on_resetDocks_triggered(true);
@@ -30280,7 +30372,7 @@ index 049a8b8..60f5ba5 100644
  		}
  	}
  
-@@ -1145,6 +1161,7 @@ void OBSBasic::OBSInit()
+@@ -1145,6 +1162,7 @@ void OBSBasic::OBSInit()
  	bool sideDocks = config_get_bool(App()->GetUserConfig(), "BasicWindow", "SideDocks");
  	ui->sideDocks->setChecked(sideDocks);
  	setDockCornersVertical(sideDocks);
@@ -30288,7 +30380,7 @@ index 049a8b8..60f5ba5 100644
  
  	SystemTray(true);
  
-@@ -1176,6 +1193,13 @@ void OBSBasic::OBSInit()
+@@ -1176,6 +1194,13 @@ void OBSBasic::OBSInit()
  #endif
  	TimedCheckForUpdates();
  
@@ -30302,7 +30394,7 @@ index 049a8b8..60f5ba5 100644
  	emit userSettingChanged("BasicWindow", "VerticalVolumeControl");
  
  	if (config_get_bool(activeConfiguration, "General", "OpenStatsOnStartup")) {
-@@ -1220,14 +1244,23 @@ void OBSBasic::OBSInit()
+@@ -1220,14 +1245,23 @@ void OBSBasic::OBSInit()
  #endif
  
  #if defined(_WIN32) || defined(__APPLE__)
@@ -30327,7 +30419,12 @@ index 049a8b8..60f5ba5 100644
  #ifndef WHATSNEW_ENABLED
  	delete ui->actionShowWhatsNew;
  	ui->actionShowWhatsNew = nullptr;
-@@ -1249,6 +1282,7 @@ void OBSBasic::OBSInit()
+@@ -1245,10 +1279,12 @@ void OBSBasic::OBSInit()
+ 	}
+ 
+ 	App()->handlePluginLoadState();
++	StudioDiscord::start();
+ }
  
  void OBSBasic::OnFirstLoad()
  {
@@ -30335,7 +30432,7 @@ index 049a8b8..60f5ba5 100644
  	OnEvent(OBS_FRONTEND_EVENT_FINISHED_LOADING);
  
  #ifdef WHATSNEW_ENABLED
-@@ -1498,6 +1532,7 @@ int OBSBasic::ResetVideo()
+@@ -1498,6 +1534,7 @@ int OBSBasic::ResetVideo()
  		obs_set_video_levels(sdr_white_level, hdr_nominal_peak_level);
  		OBSBasicStats::InitializeValues();
  		OBSProjector::UpdateMultiviewProjectors();
@@ -30343,7 +30440,7 @@ index 049a8b8..60f5ba5 100644
  
  		if (!collections.empty()) {
  			const OBS::SceneCollection currentSceneCollection = OBSBasic::GetCurrentSceneCollection();
-@@ -1833,6 +1868,7 @@ void OBSBasic::closeWindow()
+@@ -1833,6 +1870,7 @@ void OBSBasic::closeWindow()
  	blog(LOG_INFO, SHUTDOWN_SEPARATOR);
  
  	isClosing_ = true;
@@ -30351,7 +30448,7 @@ index 049a8b8..60f5ba5 100644
  
  	/* While closing, a resize event to OBSQTDisplay could be triggered.
  	 * The graphics thread on macOS dispatches a lambda function to be
-@@ -1861,6 +1897,8 @@ void OBSBasic::closeWindow()
+@@ -1861,6 +1899,8 @@ void OBSBasic::closeWindow()
  	if (logUploadThread) {
  		logUploadThread->wait();
  	}
@@ -30360,7 +30457,7 @@ index 049a8b8..60f5ba5 100644
  	if (devicePropertiesThread && devicePropertiesThread->isRunning()) {
  		devicePropertiesThread->wait();
  		devicePropertiesThread.reset();
-@@ -1982,12 +2020,7 @@ void OBSBasic::UpdateTitleBar()
+@@ -1982,12 +2022,7 @@ void OBSBasic::UpdateTitleBar()
  	const char *profile = config_get_string(App()->GetUserConfig(), "Basic", "Profile");
  	const char *sceneCollection = config_get_string(App()->GetUserConfig(), "Basic", "SceneCollection");
  
@@ -31050,10 +31147,10 @@ index 0000000..5940a9f
 +}
 diff --git a/frontend/widgets/OBSBasic_StudioLook.cpp b/frontend/widgets/OBSBasic_StudioLook.cpp
 new file mode 100644
-index 0000000..54ed315
+index 0000000..2448724
 --- /dev/null
 +++ b/frontend/widgets/OBSBasic_StudioLook.cpp
-@@ -0,0 +1,676 @@
+@@ -0,0 +1,688 @@
 +#include "OBSBasic.hpp"
 +
 +#include "StudioHeader.hpp"
@@ -31399,8 +31496,11 @@ index 0000000..54ed315
 +	}
 +	left.removeIf([](QAction *action) { return action->isSeparator(); });
 +
-+	/* Only needed until Windows knows the camera */
-+	left.removeIf([this](QAction *action) { return vcamEnabled && action->objectName() == "studioCamera"; });
++	for (QAction *action : left) {
++		if (action->objectName() == "studioCamera") {
++			action->setText(QTStr(vcamEnabled ? "StudioCamera.Remove.Menu" : "StudioCamera.Menu"));
++		}
++	}
 +
 +	const auto add = [this, &left](QAction *action) {
 +		if (action && left.removeOne(action)) {
@@ -31532,21 +31632,30 @@ index 0000000..54ed315
 +void OBSBasic::SetupVirtualCamera()
 +{
 +#ifdef _WIN32
-+	if (OBSMessageBox::question(this, QTStr("StudioCamera.Title"), QTStr("StudioCamera.Text")) != QMessageBox::Yes) {
++	/* The same entry removes the camera again */
++	const bool remove = vcamEnabled;
++	const auto say = [remove](const char *name) {
++		return QTStr((std::string(remove ? "StudioCamera.Remove." : "StudioCamera.") + name).c_str());
++	};
++	if (remove && outputHandler && outputHandler->VirtualCamActive()) {
++		OBSMessageBox::information(this, QTStr("StudioCamera.Title"), say("Active"));
++		return;
++	}
++	if (OBSMessageBox::question(this, QTStr("StudioCamera.Title"), say("Text")) != QMessageBox::Yes) {
 +		return;
 +	}
 +
 +	std::string script;
 +	if (!GetDataFilePath("studio-camera.cmd", script) ||
-+	    !StudioElevation::runScript(QString::fromStdString(script), "install")) {
-+		OBSMessageBox::warning(this, QTStr("StudioCamera.Title"), QTStr("StudioCamera.Failed"));
++	    !StudioElevation::runScript(QString::fromStdString(script), remove ? "uninstall" : "install")) {
++		OBSMessageBox::warning(this, QTStr("StudioCamera.Title"), say("Failed"));
 +		return;
 +	}
 +	if (Active()) {
-+		OBSMessageBox::information(this, QTStr("StudioCamera.Title"), QTStr("StudioCamera.Later"));
++		OBSMessageBox::information(this, QTStr("StudioCamera.Title"), say("Later"));
 +		return;
 +	}
-+	if (OBSMessageBox::question(this, QTStr("StudioCamera.Title"), QTStr("StudioCamera.Restart")) ==
++	if (OBSMessageBox::question(this, QTStr("StudioCamera.Title"), say("Restart")) ==
 +	    QMessageBox::Yes) {
 +		restart = true;
 +		close();
@@ -79300,6 +79409,26 @@ index 5eb7438..3fc5cd6 100644
  Compatibility.WindowCapture.BitBlt="%name% may not be capturable using the selected Capture Method (BitBlt)."
  Compatibility.WindowCapture.BitBlt.Applications="%name% applications may not be capturable using the selected Capture Method (BitBlt)."
  Compatibility.WindowCapture.BitBlt.Applications.Based="Applications based on %name% may not be capturable using the selected Capture Method (BitBlt)."
+diff --git a/plugins/win-dshow/data/locale/de-DE.ini b/plugins/win-dshow/data/locale/de-DE.ini
+index 4e0cd1d..c624f61 100644
+--- a/plugins/win-dshow/data/locale/de-DE.ini
++++ b/plugins/win-dshow/data/locale/de-DE.ini
+@@ -36,3 +36,5 @@ HardwareDecode="Hardwaredekodierung verwenden, falls verfügbar"
+ DeactivateWhenNotShowing="Deaktivieren, wenn die Quelle nicht gezeigt wird"
+ Encoder.C985="AVerMedia-H.264-Kodierer (c985)"
+ Encoder.C353="AVerMedia-H.264-Kodierer"
++Device.Missing="Diese Kamera findet Windows gerade nicht. Zieh das USB-Kabel ab und steck es wieder ein, am besten in einen anderen Anschluss. Öffne danach dieses Fenster noch einmal."
++Device.Own="Das ist die virtuelle Kamera dieses Programms, sie zeigt kein eigenes Bild. Wähl oben deine Webcam aus."
+diff --git a/plugins/win-dshow/data/locale/en-US.ini b/plugins/win-dshow/data/locale/en-US.ini
+index 22bc67b..652b593 100644
+--- a/plugins/win-dshow/data/locale/en-US.ini
++++ b/plugins/win-dshow/data/locale/en-US.ini
+@@ -44,3 +44,5 @@ DeactivateWhenNotShowing="Deactivate when not showing"
+ Bitrate="Bitrate"
+ Encoder.C985="AVerMedia H.264 Encoder (c985)"
+ Encoder.C353="AVerMedia H.264 Encoder"
++Device.Missing="Windows does not find this camera at the moment. Unplug the USB cable and plug it in again, best at another port. Then open this window again."
++Device.Own="This is the virtual camera of this program, it has no picture of its own. Choose your webcam above."
 diff --git a/plugins/win-dshow/virtualcam-module/virtualcam-filter.cpp b/plugins/win-dshow/virtualcam-module/virtualcam-filter.cpp
 index 6b12873..b64a3c4 100644
 --- a/plugins/win-dshow/virtualcam-module/virtualcam-filter.cpp
@@ -79335,6 +79464,134 @@ index 5d6eac2..07a8647 100644
  					&CLSID_VideoInputDeviceCategory, nullptr, &rf2);
  		if (FAILED(hr)) {
  			return false;
+diff --git a/plugins/win-dshow/win-dshow.cpp b/plugins/win-dshow/win-dshow.cpp
+index b48fbc2..5464a96 100644
+--- a/plugins/win-dshow/win-dshow.cpp
++++ b/plugins/win-dshow/win-dshow.cpp
+@@ -1476,12 +1476,29 @@ static bool UpdateDeviceList(obs_property_t *list, const string &id)
+ 	return true;
+ }
+ 
++/* Has to be the same name as in virtualcam-module.cpp */
++#define OWN_VIRTUAL_CAMERA L"STREAMCORE STUDIO Camera"
++
++/* Tells why there is no picture. A camera that Windows has lost looks as if it could not be selected. */
++static void UpdateMissingText(obs_properties_t *props, const PropertiesData *data, const string &id)
++{
++	obs_property_t *text = obs_properties_get(props, "missing");
++	DeviceId device;
++	VideoDevice found;
++	const bool own = DecodeDeviceId(device, id.c_str()) && device.name == OWN_VIRTUAL_CAMERA;
++	const bool missing = !id.empty() && !data->GetDevice(found, id.c_str());
++
++	obs_property_set_description(text, obs_module_text(own ? "Device.Own" : "Device.Missing"));
++	obs_property_set_visible(text, own || missing || data->devices.empty());
++}
++
+ static bool DeviceSelectionChanged(obs_properties_t *props, obs_property_t *p, obs_data_t *settings)
+ {
+ 	PropertiesData *data = (PropertiesData *)obs_properties_get_param(props);
+ 	VideoDevice device;
+ 
+ 	string id = obs_data_get_string(settings, VIDEO_DEVICE_ID);
++	UpdateMissingText(props, data, id);
+ 	string old_id = obs_data_get_string(settings, LAST_VIDEO_DEV_ID);
+ 
+ 	bool device_list_updated = UpdateDeviceList(p, id);
+@@ -1943,10 +1960,18 @@ static obs_properties_t *GetDShowProperties(void *obj)
+ 	obs_property_set_modified_callback(p, DeviceSelectionChanged);
+ 
+ 	Device::EnumVideoDevices(data->devices);
++	/* The virtual camera shows what this program sends out, as a source it would only show itself */
++	data->devices.erase(remove_if(data->devices.begin(), data->devices.end(),
++				      [](const VideoDevice &device) { return device.name == OWN_VIRTUAL_CAMERA; }),
++			    data->devices.end());
+ 	for (const VideoDevice &device : data->devices) {
+ 		AddDevice(p, device);
+ 	}
+ 
++	obs_property_t *missing =
++		obs_properties_add_text(ppts, "missing", obs_module_text("Device.Missing"), OBS_TEXT_INFO);
++	obs_property_text_set_info_type(missing, OBS_TEXT_INFO_WARNING);
++
+ 	const char *activateText = TEXT_ACTIVATE;
+ 	if (input) {
+ 		if (input->active) {
+diff --git a/studio/discord/CMakeLists.txt b/studio/discord/CMakeLists.txt
+new file mode 100644
+index 0000000..ed61128
+--- /dev/null
++++ b/studio/discord/CMakeLists.txt
+@@ -0,0 +1,8 @@
++# Discord turns on its streamer mode while a program with the name of OBS Studio runs. This one only waits.
++add_executable(studio-discord WIN32 discord.c discord.rc)
++target_compile_definitions(studio-discord PRIVATE UNICODE _UNICODE)
++set_target_properties(
++  studio-discord
++  PROPERTIES OUTPUT_NAME obs64 MSVC_RUNTIME_LIBRARY "MultiThreaded" FOLDER frontend
++)
++install(TARGETS studio-discord RUNTIME DESTINATION bin/64bit/discord)
+diff --git a/studio/discord/discord.c b/studio/discord/discord.c
+new file mode 100644
+index 0000000..9cefa35
+--- /dev/null
++++ b/studio/discord/discord.c
+@@ -0,0 +1,21 @@
++#include <windows.h>
++#include <wchar.h>
++
++/* Sleeps until the process with the given number has ended. Its name is all that Discord needs. */
++int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR args, int show)
++{
++	(void)instance;
++	(void)previous;
++	(void)show;
++
++	const DWORD id = args ? wcstoul(args, NULL, 10) : 0;
++	HANDLE program = id ? OpenProcess(SYNCHRONIZE, FALSE, id) : NULL;
++	if (!program)
++		return 1;
++
++	/* Nothing of what was needed for starting is used again */
++	SetProcessWorkingSetSize(GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1);
++	WaitForSingleObject(program, INFINITE);
++	CloseHandle(program);
++	return 0;
++}
+diff --git a/studio/discord/discord.rc b/studio/discord/discord.rc
+new file mode 100644
+index 0000000..3671f15
+--- /dev/null
++++ b/studio/discord/discord.rc
+@@ -0,0 +1,28 @@
++#include <winver.h>
++
++IDI_ICON1 ICON "../../frontend/cmake/windows/obs-studio.ico"
++
++VS_VERSION_INFO VERSIONINFO
++FILEVERSION 1, 0, 0, 0
++PRODUCTVERSION 1, 0, 0, 0
++FILEOS VOS_NT_WINDOWS32
++FILETYPE VFT_APP
++BEGIN
++    BLOCK "StringFileInfo"
++    BEGIN
++        BLOCK "040904B0"
++        BEGIN
++            VALUE "CompanyName", "S0LD"
++            VALUE "FileDescription", "STREAMCORE STUDIO (Discord Streamer Mode)"
++            VALUE "FileVersion", "1.0"
++            VALUE "InternalName", "studio-discord"
++            VALUE "OriginalFilename", "obs64.exe"
++            VALUE "ProductName", "STREAMCORE STUDIO"
++            VALUE "ProductVersion", "1.0"
++        END
++    END
++    BLOCK "VarFileInfo"
++    BEGIN
++        VALUE "Translation", 0x0409, 0x04B0
++    END
++END
 diff --git a/studio/installer-header.bmp b/studio/installer-header.bmp
 new file mode 100644
 index 0000000000000000000000000000000000000000..31d5d58512b8d57e05258de372ddf69f6079b56c
@@ -82517,10 +82774,10 @@ index 0000000..5259dbd
 +Write-Output "$title ist veröffentlicht"
 diff --git a/studio/test.ps1 b/studio/test.ps1
 new file mode 100644
-index 0000000..e062b09
+index 0000000..d7a6bf7
 --- /dev/null
 +++ b/studio/test.ps1
-@@ -0,0 +1,65 @@
+@@ -0,0 +1,69 @@
 +# Tries out the finished files the way a user would. A version that fails here is not published.
 +param([Parameter(Mandatory)][string]$Source, [Parameter(Mandatory)][string]$Dist)
 +$ErrorActionPreference = 'Stop'
@@ -82542,7 +82799,7 @@ index 0000000..e062b09
 +if ($p.ExitCode) { throw "Installer endete mit Code $($p.ExitCode)" }
 +$target = "$env:LOCALAPPDATA\Programs\STREAMCORE STUDIO"
 +$bin = "$target\bin\64bit"
-+foreach ($file in "$bin\StreamCoreStudio.exe", "$target\core\studio-motion\studio-motion.dll", "$target\Uninstall.exe", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\STREAMCORE STUDIO.lnk") {
++foreach ($file in "$bin\StreamCoreStudio.exe", "$bin\discord\obs64.exe", "$target\core\studio-motion\studio-motion.dll", "$target\Uninstall.exe", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\STREAMCORE STUDIO.lnk") {
 +    if (-not (Test-Path $file)) { throw "$file fehlt nach der Installation" }
 +}
 +
@@ -82560,8 +82817,12 @@ index 0000000..e062b09
 +    $p = Get-Program
 +    if (-not $p) { Write-Output "::warning::$exe hat sich beendet"; continue }
 +    Write-Output 'Programm läuft'
++    if (-not (Get-Process obs64 -ErrorAction SilentlyContinue)) { Write-Output '::warning::Das Hilfsprogramm für Discord läuft nicht' }
 +    [void]$p.CloseMainWindow()
 +    if (-not $p.WaitForExit(60000)) { $p.Kill($true); $p.WaitForExit(); Write-Output '::warning::Programm musste beendet werden' }
++    # It would lock its file during an update
++    for ($i = 0; $i -lt 10 -and (Get-Process obs64 -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Seconds 1 }
++    if (Get-Process obs64 -ErrorAction SilentlyContinue) { throw 'Das Hilfsprogramm für Discord beendet sich nicht' }
 +}
 +if (-not (Test-Path "$cfg\basic\scenes\Test.json")) { throw 'Szenen wurden nicht übernommen' }
 +if (Test-Path "$cfg\updates\alt.txt") { throw 'Update-Ordner wurde mitkopiert' }
