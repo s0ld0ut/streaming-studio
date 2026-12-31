@@ -4773,10 +4773,23 @@ index 0000000..efe2bef
 +- **Roy Shilkrot, Kaito Udagawa** – Webcam-Hintergrund entfernen
 diff --git a/frontend/data/NEUERUNGEN.txt b/frontend/data/NEUERUNGEN.txt
 new file mode 100644
-index 0000000..2e3a0c7
+index 0000000..ee77519
 --- /dev/null
 +++ b/frontend/data/NEUERUNGEN.txt
-@@ -0,0 +1,39 @@
+@@ -0,0 +1,52 @@
++# Version 0.0.3 – Kamera-Einstellungen und ruhigerer Hintergrundfilter
++
++Neu:
++- Filter „Kamera-Einstellungen“: Licht, Farbe, Rauschen, Schärfe, Haut und Ausschnitt an einer Stelle
++- „Automatisch anpassen“ misst dein Kamerabild und stellt Licht und Farbe passend ein
++- Vorlagen: Natürlich, Dunkler Raum, Warm und Neon
++
++Verbessert:
++- „Hintergrund entfernen (KI)“ unterscheidet Bewegung jetzt von Kamerarauschen
++
++Behoben:
++- „Hintergrund entfernen (KI)“ flackerte bei dunklem, verrauschtem Kamerabild
++
 +# Version 0.0.2 – Besserer Bericht und bessere Webcam
 +
 +Neu:
@@ -53855,10 +53868,10 @@ index 0000000..df5bdd4
 +} // namespace BackgroundRemoval
 diff --git a/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/InferenceGate.hpp b/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/InferenceGate.hpp
 new file mode 100644
-index 0000000..4f2df3e
+index 0000000..58d8c92
 --- /dev/null
 +++ b/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/InferenceGate.hpp
-@@ -0,0 +1,282 @@
+@@ -0,0 +1,320 @@
 +// SPDX-FileCopyrightText: 2026 Kaito Udagawa <umireon@kaito.tokyo>
 +//
 +// SPDX-License-Identifier: Apache-2.0
@@ -53982,12 +53995,14 @@ index 0000000..4f2df3e
 +    {
 +        Blocks consecutive{};
 +        Blocks fromReference{};
++        Blocks unsmoothed{};
 +        for (std::uint32_t y = kTop; y < kHeight; ++y)
 +        {
 +            const std::uint8_t *const row = input + y * rowBytes;
 +            const std::size_t offset = static_cast<std::size_t>(y - kTop) * kWidth;
 +            float *const lumaRow = luma_.data() + offset;
 +            float *const referenceRow = reference_.data() + offset;
++            std::uint8_t *const rawRow = raw_.data() + offset;
 +            const std::size_t firstBlock = static_cast<std::size_t>((y - kTop) / kBlockSize) * kColumns;
 +            for (std::uint32_t x = 0; x < kWidth; ++x)
 +            {
@@ -53997,6 +54012,8 @@ index 0000000..4f2df3e
 +                consecutive[block] += std::abs(luma - lumaRow[x]);
 +                fromReference[block] += std::abs(luma - referenceRow[x]);
 +                lumaRow[x] = luma;
++                unsmoothed[block] += std::abs(static_cast<int>(pixel[3]) - static_cast<int>(rawRow[x]));
++                rawRow[x] = pixel[3];
 +                if (ranNetwork)
 +                {
 +                    referenceRow[x] = luma;
@@ -54008,6 +54025,7 @@ index 0000000..4f2df3e
 +        {
 +            consecutive[block] /= kPixelsPerBlock;
 +            fromReference[block] /= kPixelsPerBlock;
++            unsmoothed[block] /= kPixelsPerBlock;
 +        }
 +
 +        exceeded_ = false;
@@ -54020,9 +54038,12 @@ index 0000000..4f2df3e
 +        hasReference_ = hasReference_ || ranNetwork;
 +        if (!first)
 +        {
-+            duplicate_ = std::ranges::all_of(consecutive, [](double difference) { return difference == 0.0; });
++            // The input is smoothed over time and goes on changing a little when the camera repeats a frame, so this is
++            // told from the alpha, which holds the luma of the frame as it came.
++            duplicate_ = std::ranges::all_of(unsmoothed, [](double difference) { return difference == 0.0; });
 +            if (!duplicate_)
 +            {
++                observeNoise(unsmoothed);
 +                differences_ = consecutive;
 +                samples_.push_back({.frame = frame, .differences = consecutive});
 +            }
@@ -54049,12 +54070,15 @@ index 0000000..4f2df3e
 +        }
 +        // A frame that ran the network is judged by how far it moved from the frame before it.
 +        deviations_ = ranNetwork ? differences_ : fromReference;
++        Blocks sorted = floors_;
++        std::ranges::nth_element(sorted, sorted.begin() + kBlocks / 4);
++        const double highest = std::max(kMinFloor, 1.5 * sorted[kBlocks / 4]);
 +        for (std::size_t block = 0; block < kBlocks; ++block)
 +        {
 +            const double deviation = deviations_[block];
-+            // Somebody who keeps moving for the whole window would otherwise count as noise, and the outline stood still.
-+            constexpr double kMaxNoise = 1.2;
-+            const double floor = std::min(floors_[block], kMaxNoise);
++            // Somebody who keeps moving for the whole window would otherwise count as noise, and the outline stood
++            // still. The noise is about the same everywhere, so the quietest blocks tell how much of it is possible.
++            const double floor = std::clamp(floors_[block], kMinFloor, highest);
 +            const double ratio =
 +                floor > 0.0 ? deviation / floor : (deviation > 0.0 ? std::numeric_limits<double>::infinity() : 0.0);
 +            if (ratio > peakRatio_)
@@ -54114,7 +54138,34 @@ index 0000000..4f2df3e
 +        return floors_;
 +    }
 +
++    /// How much the luma of a pixel varies without any movement, as a standard deviation in steps.
++    [[nodiscard]] auto noise() const noexcept -> double
++    {
++        return noise_;
++    }
++
++    void setNoise(double value) noexcept
++    {
++        noise_ = value;
++    }
++
 +  private:
++    /// Smaller changes are never a movement worth a new outline, in steps.
++    static constexpr double kMinFloor = 0.35;
++
++    void observeNoise(const Blocks &unsmoothed) noexcept
++    {
++        // The quietest quarter of the picture is not moving. Two frames differ by 1.128 standard deviations on average,
++        // and shrinking the frame to the input has averaged about half of the noise away.
++        Blocks sorted = unsmoothed;
++        std::ranges::nth_element(sorted, sorted.begin() + kBlocks / 4);
++        const double measured = sorted[kBlocks / 4] / 1.128 * 1.6;
++        noise_ = noise_ > 0.0 ? noise_ + (measured - noise_) * 0.1 : measured;
++    }
++
++    double noise_ = 0.0;
++    std::array<std::uint8_t, static_cast<std::size_t>(kWidth) * (kHeight - kTop)> raw_{};
++
 +    struct Sample
 +    {
 +        std::uint64_t frame;
@@ -54143,10 +54194,10 @@ index 0000000..4f2df3e
 +} // namespace BackgroundRemoval
 diff --git a/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/InferenceStream.hpp b/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/InferenceStream.hpp
 new file mode 100644
-index 0000000..71af693
+index 0000000..7a30d28
 --- /dev/null
 +++ b/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/InferenceStream.hpp
-@@ -0,0 +1,143 @@
+@@ -0,0 +1,150 @@
 +// SPDX-FileCopyrightText: 2026 Kaito Udagawa <umireon@kaito.tokyo>
 +//
 +// SPDX-License-Identifier: Apache-2.0
@@ -54202,6 +54253,8 @@ index 0000000..71af693
 +                .windowFrames =
 +                    std::max<std::uint64_t>(InferenceGate::windowFrames(kWindowMilliseconds, *canvasRate), 1),
 +            });
++            // A camera does not lose its noise when a frame was skipped
++            gate_->setNoise(noise_);
 +            rate_ = *canvasRate;
 +        }
 +        ranNetwork_ = ranNetwork;
@@ -54229,6 +54282,10 @@ index 0000000..71af693
 +        else
 +        {
 +            // Nothing of the gate reaches the next stream (SP-00022 section 9.4).
++            if (gate_)
++            {
++                noise_ = gate_->noise();
++            }
 +            gate_.reset();
 +            hold_ = 0;
 +            pattern_ = 0;
@@ -54259,8 +54316,9 @@ index 0000000..71af693
 +    }
 +
 +    /// How long the network runs on every new frame after a movement.
-+    static constexpr std::uint64_t kHoldMilliseconds = 400;
++    static constexpr std::uint64_t kHoldMilliseconds = 800;
 +
++    double noise_ = 0.0;
 +    std::uint64_t hold_ = 0;
 +    /// Whether each of the last frames was a repeated one, the newest in bit 0.
 +    std::uint32_t pattern_ = 0;
@@ -55296,10 +55354,10 @@ index 0000000..6f15212
 +} // namespace BackgroundRemoval::MPLSDetail::MPLSCodeHLSL
 diff --git a/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSCompositor.cpp b/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSCompositor.cpp
 new file mode 100644
-index 0000000..d942d3f
+index 0000000..b20ec8f
 --- /dev/null
 +++ b/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSCompositor.cpp
-@@ -0,0 +1,302 @@
+@@ -0,0 +1,338 @@
 +// SPDX-FileCopyrightText: 2026 Kaito Udagawa <umireon@kaito.tokyo>
 +//
 +// SPDX-License-Identifier: Apache-2.0
@@ -55384,7 +55442,33 @@ index 0000000..d942d3f
 +    background_ = image;
 +}
 +
-+auto MPLSCompositor::stabilize(const Image &given, bool changed) -> const Image &
++void MPLSCompositor::setNoise(float value) noexcept
++{
++    noise_ = finiteClamp(value, 0.0F, 0.2F, 0.0F);
++}
++
++auto MPLSCompositor::calm(const Image &frame) -> const Image &
++{
++    const std::uint32_t width = std::max<std::uint32_t>(frame.width / 2, 1);
++    const std::uint32_t height = std::max<std::uint32_t>(frame.height / 2, 1);
++    const bool sized = calm_[0] && calm_[0]->width == width && calm_[0]->height == height;
++    if (!sized)
++    {
++        for (auto &image : calm_)
++        {
++            image = ops_.createImage(width, height, MPLSCompositorOps::Format::kHalf);
++        }
++        calmIndex_ = 0;
++    }
++    const std::size_t next = 1 - calmIndex_;
++    ops_.run(MPLSCompositorOps::CalmFrameOp{
++        .frame = frame, .last = *calm_[calmIndex_], .target = *calm_[next], .noise = noise_, .history = sized});
++    calmIndex_ = next;
++    return *calm_[calmIndex_];
++}
++
++auto MPLSCompositor::stabilize(const Image &given, const Image &input, const Image &lastInput, bool changed)
++    -> const Image &
 +{
 +    const bool sized = steady_[0] && steady_[0]->width == given.width && steady_[0]->height == given.height;
 +    if (!sized)
@@ -55399,15 +55483,22 @@ index 0000000..d942d3f
 +    {
 +        const std::size_t next = 1 - steadyIndex_;
 +        ops_.run(MPLSCompositorOps::StabilizeMaskOp{
-+            .probability = given, .last = *steady_[steadyIndex_], .target = *steady_[next], .history = sized});
++            .probability = given,
++            .last = *steady_[steadyIndex_],
++            .input = input,
++            .lastInput = lastInput,
++            .target = *steady_[next],
++            .noise = noise_,
++            .history = sized});
 +        steadyIndex_ = next;
 +    }
 +    return *steady_[steadyIndex_];
 +}
 +
-+void MPLSCompositor::prepare(const Image &frame, const Image &given, bool changed)
++void MPLSCompositor::prepare(const Image &frame, const Image &given, const Image &input, const Image &lastInput,
++                             bool changed)
 +{
-+    const Image &probability = stabilize(given, changed);
++    const Image &probability = stabilize(given, input, lastInput, changed);
 +    draw_ = Draw::kRemoveBackground;
 +    composited_ = false;
 +    if (maskRefinement_ == MaskRefinement::kGuidedFilter)
@@ -55562,21 +55653,24 @@ index 0000000..d942d3f
 +{
 +    ensureRefinedMask(frame.width, frame.height);
 +    ensureGuidedFilter(frame.width, frame.height);
++    // The noise of the camera would otherwise be drawn into the outline
++    const Image &guide = calm_[calmIndex_] ? *calm_[calmIndex_] : frame;
++    const float eps = std::max(guidedFilterEps_, noise_ * noise_ * 2.0F);
 +    ops_.run(MPLSCompositorOps::GuideOp{
-+        .frame = frame, .probability = probability, .target = *guidedInputs_, .threshold = kForegroundThreshold});
++        .frame = guide, .probability = probability, .target = *guidedInputs_, .threshold = kForegroundThreshold});
 +    ops_.run(MPLSCompositorOps::BoxFilterOp{
 +        .source = *guidedInputs_, .target = *guidedHorizontal_, .vertical = false, .radius = guidedFilterRadius_});
 +    ops_.run(MPLSCompositorOps::BoxFilterOp{
 +        .source = *guidedHorizontal_, .target = *guidedMeans_, .vertical = true, .radius = guidedFilterRadius_});
 +    // The inputs are no longer needed, so the coefficients take their image.
 +    ops_.run(MPLSCompositorOps::GuidedCoefficientsOp{
-+        .means = *guidedMeans_, .target = *guidedInputs_, .eps = guidedFilterEps_});
++        .means = *guidedMeans_, .target = *guidedInputs_, .eps = eps});
 +    ops_.run(MPLSCompositorOps::BoxFilterOp{
 +        .source = *guidedInputs_, .target = *guidedHorizontal_, .vertical = false, .radius = guidedFilterRadius_});
 +    ops_.run(MPLSCompositorOps::BoxFilterOp{
 +        .source = *guidedHorizontal_, .target = *guidedCoefficients_, .vertical = true, .radius = guidedFilterRadius_});
 +    ops_.run(MPLSCompositorOps::GuidedFinalizeOp{
-+        .frame = frame, .coefficients = *guidedCoefficients_, .target = *refinedMask_});
++        .frame = guide, .coefficients = *guidedCoefficients_, .target = *refinedMask_});
 +}
 +
 +void MPLSCompositor::ensurePyramid(std::uint32_t width, std::uint32_t height, std::size_t levels)
@@ -55604,10 +55698,10 @@ index 0000000..d942d3f
 +} // namespace BackgroundRemoval
 diff --git a/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSCompositor.hpp b/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSCompositor.hpp
 new file mode 100644
-index 0000000..b04e309
+index 0000000..7333fb4
 --- /dev/null
 +++ b/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSCompositor.hpp
-@@ -0,0 +1,235 @@
+@@ -0,0 +1,245 @@
 +// SPDX-FileCopyrightText: 2026 Kaito Udagawa <umireon@kaito.tokyo>
 +//
 +// SPDX-License-Identifier: Apache-2.0
@@ -55755,7 +55849,13 @@ index 0000000..b04e309
 +    /// draw(). With MPLSOpsEffect, call it while the caller's render state is saved: it
 +    /// changes the render target, projection, viewport and blend state.
 +    /// @throws std::runtime_error when an image cannot be created.
-+    void prepare(const Image &frame, const Image &probability, bool changed);
++    void prepare(const Image &frame, const Image &probability, const Image &input, const Image &lastInput, bool changed);
++
++    /// The frame without its noise, for the input of the network and the outline. Has to be called before prepare().
++    auto calm(const Image &frame) -> const Image &;
++
++    /// Sets how much the luma of a pixel varies without any movement, as a standard deviation in [0, 1].
++    void setNoise(float value) noexcept;
 +
 +    /// Draws the composited frame, with the mask of the latest prepare(), or the frame over the
 +    /// background image that it composited, to the output of the backend, in straight alpha. The frame is decoded from
@@ -55774,7 +55874,11 @@ index 0000000..b04e309
 +
 +  private:
 +    /// The steady probability. It only has to be drawn again when the network ran (changed).
-+    auto stabilize(const Image &given, bool changed) -> const Image &;
++    auto stabilize(const Image &given, const Image &input, const Image &lastInput, bool changed) -> const Image &;
++
++    std::array<std::unique_ptr<Image>, 2> calm_;
++    std::size_t calmIndex_ = 0;
++    float noise_ = 0.0F;
 +
 +    std::array<std::unique_ptr<Image>, 2> steady_;
 +    std::size_t steadyIndex_ = 0;
@@ -55845,10 +55949,10 @@ index 0000000..b04e309
 +} // namespace BackgroundRemoval
 diff --git a/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSCompositorCodeHLSL.hpp b/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSCompositorCodeHLSL.hpp
 new file mode 100644
-index 0000000..8d586fe
+index 0000000..2d82ed4
 --- /dev/null
 +++ b/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSCompositorCodeHLSL.hpp
-@@ -0,0 +1,376 @@
+@@ -0,0 +1,420 @@
 +// SPDX-FileCopyrightText: 2026 Kaito Udagawa <umireon@kaito.tokyo>
 +//
 +// SPDX-License-Identifier: Apache-2.0
@@ -55906,12 +56010,45 @@ index 0000000..8d586fe
 +}
 +
 +/*
++ * Added for STREAMCORE STUDIO: the frame at half the size with less camera noise, which only the
++ * outline is computed from. Where nothing moves, it is an average over time; where something moves,
++ * the new frame is taken at once and smoothed over its neighbors instead. Whether something moves
++ * is told by the difference of small windows, compared with the noise. The alpha keeps the luma of
++ * the new frame alone, from which the inference gate measures the noise.
++ * Uniforms: image (the frame), guide (the last result), halfPixel (half a texel of the target), eps
++ * (the noise), strength (0 without a last result).
++ */
++float4 PS_CalmFrame(VertData v_in) : TARGET
++{
++	float2 uv = v_in.uv;
++	float3 weights709 = float3(0.2126, 0.7152, 0.0722);
++	float3 now = image.Sample(linearSampler, uv).rgb;
++	float3 last = guide.Sample(linearSampler, uv).rgb;
++	float3 nowAround = float3(0.0, 0.0, 0.0);
++	float3 lastAround = float3(0.0, 0.0, 0.0);
++	for (int dy = -1; dy <= 1; dy++) {
++		for (int dx = -1; dx <= 1; dx++) {
++			float2 at = uv + float2(float(dx), float(dy)) * halfPixel * 4.0;
++			nowAround += image.Sample(linearSampler, at).rgb;
++			lastAround += guide.Sample(linearSampler, at).rgb;
++		}
++	}
++	nowAround /= 9.0;
++	lastAround /= 9.0;
++	float difference = abs(dot(nowAround - lastAround, weights709));
++	float moved = max(smoothstep(0.006 + eps * 0.9, 0.02 + eps * 2.2, difference), 1.0 - strength);
++	float3 fresh = lerp(now, nowAround, saturate(eps * 30.0) * 0.8);
++	return float4(lerp(last, lerp(now, fresh, moved), lerp(0.12, 1.0, moved)), dot(now, weights709));
++}
++
++/*
 + * Added for STREAMCORE STUDIO: the probability without small spots and holes, and steady over time.
 + * The share of the foreground in a wide window tells a spot far away from the person, or a hole
-+ * inside of it, from the outline. Small changes against the last result are noise and only taken
-+ * over slowly, large ones are movement and taken over at once.
-+ * Uniforms: probability, mask (the last result), maskWidth, maskHeight, strength (0 without a last
-+ * result).
++ * inside of it, from the outline. Where the input of the network has moved since the last result,
++ * large changes are taken over at once. Where it has not, any change is only the network being
++ * unsure, for example about a chair, and taken over slowly.
++ * Uniforms: probability, mask (the last result), image (the input), blurred (the input of the last
++ * result), maskWidth, maskHeight, eps (the noise), strength (0 without a last result).
 + */
 +float4 PS_StabilizeMask(VertData v_in) : TARGET
 +{
@@ -55938,7 +56075,18 @@ index 0000000..8d586fe
 +	current = max(current, smoothstep(0.86, 0.96, around));
 +
 +	float last = mask.Load(here).r;
-+	float keep = strength * 0.7 * (1.0 - smoothstep(0.12, 0.45, abs(current - last)));
++	float difference = 0.0;
++	for (int my = -2; my <= 2; my++) {
++		for (int mx = -2; mx <= 2; mx++) {
++			// Between the texels, so that every sample is the mean of four
++			float2 at = v_in.uv + float2((float(mx) * 2.0 + 0.5) / float(maskWidth), (float(my) * 2.0 + 0.5) / float(maskHeight));
++			float3 change = image.Sample(linearSampler, at).rgb - blurred.Sample(linearSampler, at).rgb;
++			difference = max(difference, abs(dot(change, float3(0.2126, 0.7152, 0.0722))));
++		}
++	}
++	float moved = smoothstep(0.012 + eps * 0.6, 0.035 + eps * 1.2, difference);
++	float keepMoving = 0.5 * (1.0 - smoothstep(0.12, 0.45, abs(current - last)));
++	float keep = strength * lerp(0.88, keepMoving, moved);
 +	float steady = lerp(current, last, keep);
 +	return float4(steady, steady, steady, 1.0);
 +}
@@ -56227,10 +56375,10 @@ index 0000000..8d586fe
 +} // namespace BackgroundRemoval::MPLSCompositorCodeHLSL
 diff --git a/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSCompositorOps.hpp b/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSCompositorOps.hpp
 new file mode 100644
-index 0000000..1416213
+index 0000000..1b493b3
 --- /dev/null
 +++ b/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSCompositorOps.hpp
-@@ -0,0 +1,224 @@
+@@ -0,0 +1,238 @@
 +// SPDX-FileCopyrightText: 2026 Kaito Udagawa <umireon@kaito.tokyo>
 +//
 +// SPDX-License-Identifier: Apache-2.0
@@ -56296,7 +56444,20 @@ index 0000000..1416213
 +    {
 +        const Image &probability;
 +        const Image &last;
++        const Image &input;
++        const Image &lastInput;
 +        Image &target;
++        float noise;
++        bool history;
++    };
++
++    /// The frame at the size of the target without its noise; without history, last is ignored.
++    struct CalmFrameOp
++    {
++        const Image &frame;
++        const Image &last;
++        Image &target;
++        float noise;
 +        bool history;
 +    };
 +
@@ -56431,6 +56592,7 @@ index 0000000..1416213
 +    virtual auto createImage(std::uint32_t width, std::uint32_t height, Format format) -> std::unique_ptr<Image> = 0;
 +
 +    virtual void run(const StabilizeMaskOp &op) noexcept = 0;
++    virtual void run(const CalmFrameOp &op) noexcept = 0;
 +    virtual void run(const RefineMaskOp &op) noexcept = 0;
 +    virtual void run(const CopyMaskOp &op) noexcept = 0;
 +    virtual void run(const GuideOp &op) noexcept = 0;
@@ -58750,10 +58912,10 @@ index 0000000..8a4c186
 +} // namespace BackgroundRemoval
 diff --git a/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSOpsEffect.cpp b/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSOpsEffect.cpp
 new file mode 100644
-index 0000000..5c837c5
+index 0000000..588e778
 --- /dev/null
 +++ b/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSOpsEffect.cpp
-@@ -0,0 +1,845 @@
+@@ -0,0 +1,868 @@
 +// SPDX-FileCopyrightText: 2026 Kaito Udagawa <umireon@kaito.tokyo>
 +//
 +// SPDX-License-Identifier: GPL-3.0-or-later
@@ -58903,6 +59065,7 @@ index 0000000..5c837c5
 +/// The techniques of the compositor, after MPLSCompositorCodeHLSL::kPixelShaders.
 +constexpr char kCompositorTechniques[] = R"EFFECT(
 +technique StabilizeMask { pass { vertex_shader = VSDefault(v_in); pixel_shader = PS_StabilizeMask(v_in); } }
++technique CalmFrame { pass { vertex_shader = VSDefault(v_in); pixel_shader = PS_CalmFrame(v_in); } }
 +technique RefineMask { pass { vertex_shader = VSDefault(v_in); pixel_shader = PS_RefineMask(v_in); } }
 +technique CopyMask { pass { vertex_shader = VSDefault(v_in); pixel_shader = PS_CopyMask(v_in); } }
 +technique Guide { pass { vertex_shader = VSDefault(v_in); pixel_shader = PS_Guide(v_in); } }
@@ -58924,7 +59087,8 @@ index 0000000..5c837c5
 +                                                     "BoxFilterHorizontal", "BoxFilterVertical", "GuidedCoefficients",
 +                                                     "GuidedFinalize",      "ReplaceBackground", "RemoveBackground",
 +                                                     "Downsample",          "Upsample",          "DrawFrame",
-+                                                     "DrawBlurred",         "StabilizeMask"};
++                                                     "DrawBlurred",         "StabilizeMask",
++                                                     "CalmFrame"};
 +
 +// The effect source, joined once.
 +auto makeEffectCode() -> std::string
@@ -59364,11 +59528,32 @@ index 0000000..5c837c5
 +    {
 +        gs_effect_set_texture(effect_.epProbability, textureOf(op.probability));
 +        gs_effect_set_texture(effect_.epMask, textureOf(op.last));
-+        gs_effect_set_texture(effect_.epImage, nullptr);
-+        gs_effect_set_texture(effect_.epBlurred, nullptr);
++        gs_effect_set_texture(effect_.epImage, textureOf(op.input));
++        gs_effect_set_texture(effect_.epBlurred, textureOf(op.lastInput));
++        gs_effect_set_float(effect_.epEps, op.noise);
 +        gs_effect_set_float(effect_.epStrength, op.history ? 1.0F : 0.0F);
 +        gs_effect_set_int(effect_.epMaskWidth, static_cast<int>(op.probability.width));
 +        gs_effect_set_int(effect_.epMaskHeight, static_cast<int>(op.probability.height));
++        gs_draw_sprite(nullptr, 0, op.target.width, op.target.height);
++    }
++}
++
++void MPLSOpsEffect::run(const CalmFrameOp &op) noexcept
++{
++    gs_enable_blending(false);
++    vec2 halfPixel;
++    vec2_set(&halfPixel, 0.5F / static_cast<float>(op.target.width), 0.5F / static_cast<float>(op.target.height));
++    setTarget(textureOf(op.target), op.target.width, op.target.height);
++    while (gs_effect_loop(effect_.effect, "CalmFrame"))
++    {
++        gs_effect_set_texture(effect_.epImage, textureOf(op.frame));
++        gs_effect_set_texture(effect_.epGuide, textureOf(op.last));
++        gs_effect_set_texture(effect_.epBlurred, nullptr);
++        gs_effect_set_texture(effect_.epMask, nullptr);
++        gs_effect_set_texture(effect_.epProbability, nullptr);
++        gs_effect_set_vec2(effect_.epHalfPixel, &halfPixel);
++        gs_effect_set_float(effect_.epEps, op.noise);
++        gs_effect_set_float(effect_.epStrength, op.history ? 1.0F : 0.0F);
 +        gs_draw_sprite(nullptr, 0, op.target.width, op.target.height);
 +    }
 +}
@@ -59601,10 +59786,10 @@ index 0000000..5c837c5
 +} // namespace BackgroundRemoval
 diff --git a/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSOpsEffect.hpp b/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSOpsEffect.hpp
 new file mode 100644
-index 0000000..b4fb3c3
+index 0000000..aeb1c05
 --- /dev/null
 +++ b/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSOpsEffect.hpp
-@@ -0,0 +1,275 @@
+@@ -0,0 +1,276 @@
 +// SPDX-FileCopyrightText: 2026 Kaito Udagawa <umireon@kaito.tokyo>
 +//
 +// SPDX-License-Identifier: GPL-3.0-or-later
@@ -59790,6 +59975,7 @@ index 0000000..b4fb3c3
 +
 +    auto createImage(std::uint32_t width, std::uint32_t height, Format format) -> std::unique_ptr<Image> override;
 +    void run(const StabilizeMaskOp &op) noexcept override;
++    void run(const CalmFrameOp &op) noexcept override;
 +    void run(const RefineMaskOp &op) noexcept override;
 +    void run(const CopyMaskOp &op) noexcept override;
 +    void run(const GuideOp &op) noexcept override;
@@ -61365,10 +61551,10 @@ index 0000000..b4d45e5
 +} // namespace BackgroundRemoval
 diff --git a/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSPipeline.cpp b/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSPipeline.cpp
 new file mode 100644
-index 0000000..4861334
+index 0000000..aa2d2ab
 --- /dev/null
 +++ b/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSPipeline.cpp
-@@ -0,0 +1,267 @@
+@@ -0,0 +1,274 @@
 +// SPDX-FileCopyrightText: 2026 Kaito Udagawa <umireon@kaito.tokyo>
 +//
 +// SPDX-License-Identifier: GPL-3.0-or-later
@@ -61471,7 +61657,8 @@ index 0000000..4861334
 +
 +    sourceTexture_.reset(gs_texture_create(sourceWidth_, sourceHeight_, GS_BGRA, 1, nullptr, GS_RENDER_TARGET));
 +    inputStage_.reset(gs_stagesurface_create(kModelWidth, kModelHeight, GS_BGRA));
-+    if (!sourceTexture_ || !inputStage_)
++    lastInput_.reset(gs_texture_create(kModelWidth, kModelHeight, GS_BGRA, 1, nullptr, GS_RENDER_TARGET));
++    if (!sourceTexture_ || !inputStage_ || !lastInput_)
 +    {
 +        throw std::runtime_error("Failed to create the MediaPipeLandscape textures");
 +    }
@@ -61525,6 +61712,7 @@ index 0000000..4861334
 +        try
 +        {
 +            request = gate.observe(data, linesize, ranNetwork);
++            compositor_.setNoise(static_cast<float>(gate.noise() / 255.0));
 +        }
 +        catch (const std::bad_alloc &)
 +        {
@@ -61590,7 +61778,7 @@ index 0000000..4861334
 +        }
 +
 +        gs_enable_blending(false);
-+        ops_.drawInput(sourceTexture_.get());
++        ops_.drawInput(MPLSOpsEffect::textureOf(compositor_.calm(MPLSOpsEffect::wrap(sourceTexture_.get()))));
 +
 +        // The first frame of a stream runs the network, and so does every frame the gate requests;
 +        // the others keep the probability of the last frame that ran it, in the same stream
@@ -61604,7 +61792,12 @@ index 0000000..4861334
 +        // Until the background image is loaded, and when it cannot be, the background is removed (SP-00001).
 +        background_ = MPLSOpsEffect::wrap(replaceBackground_ ? backgroundImage_.texture() : nullptr);
 +        compositor_.setBackground(background_.texture ? &background_ : nullptr);
-+        compositor_.prepare(MPLSOpsEffect::wrap(sourceTexture_.get()), MPLSOpsEffect::wrap(ops_.probability()), changed);
++        compositor_.prepare(MPLSOpsEffect::wrap(sourceTexture_.get()), MPLSOpsEffect::wrap(ops_.probability()),
++                            MPLSOpsEffect::wrap(ops_.inputTexture()), MPLSOpsEffect::wrap(lastInput_.get()), changed);
++        if (changed)
++        {
++            gs_copy_texture(lastInput_.get(), ops_.inputTexture());
++        }
 +        gs_stage_texture(inputStage_.get(), ops_.inputTexture());
 +        ++processedFrames_;
 +        stream_.frameProcessed(canvasFrameRate(), tolerance_);
@@ -61638,10 +61831,10 @@ index 0000000..4861334
 +} // namespace BackgroundRemoval
 diff --git a/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSPipeline.hpp b/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSPipeline.hpp
 new file mode 100644
-index 0000000..c087bf5
+index 0000000..ad51223
 --- /dev/null
 +++ b/plugins/obs-backgroundremoval/src/BackgroundRemoval/MediaPipeLandscapeShader/MPLSPipeline.hpp
-@@ -0,0 +1,172 @@
+@@ -0,0 +1,174 @@
 +// SPDX-FileCopyrightText: 2026 Kaito Udagawa <umireon@kaito.tokyo>
 +//
 +// SPDX-License-Identifier: GPL-3.0-or-later
@@ -61799,6 +61992,8 @@ index 0000000..c087bf5
 +    /// The filter's target, rendered at its own size.
 +    std::unique_ptr<gs_texture_t, TextureDeleter> sourceTexture_;
 +    /// The model input of the last processed frame, for the gate.
++    /// The input that the current outline belongs to.
++    std::unique_ptr<gs_texture_t, TextureDeleter> lastInput_;
 +    std::unique_ptr<gs_stagesurf_t, StageSurfaceDeleter> inputStage_;
 +    /// Decides which videoRender() processes the frame and whether the network runs on it.
 +    InferenceStream stream_;
@@ -67454,7 +67649,7 @@ index cf7314b..f0faa52 100644
 +HdrUnsupported="STREAMCORE STUDIO does not support using x264 with Rec. 2100."
 diff --git a/plugins/studio-motion/CMakeLists.txt b/plugins/studio-motion/CMakeLists.txt
 new file mode 100644
-index 0000000..4bf0e0b
+index 0000000..e9af342
 --- /dev/null
 +++ b/plugins/studio-motion/CMakeLists.txt
 @@ -0,0 +1,15 @@
@@ -67463,7 +67658,7 @@ index 0000000..4bf0e0b
 +add_library(studio-motion MODULE)
 +add_library(OBS::studio-motion ALIAS studio-motion)
 +
-+target_sources(studio-motion PRIVATE logo-stinger.c motion-source.c studio-motion.c)
++target_sources(studio-motion PRIVATE camera-filter.c logo-stinger.c motion-source.c studio-motion.c)
 +
 +target_link_libraries(studio-motion PRIVATE OBS::libobs)
 +
@@ -67473,6 +67668,516 @@ index 0000000..4bf0e0b
 +endif()
 +
 +set_target_properties_obs(studio-motion PROPERTIES FOLDER plugins PREFIX "")
+diff --git a/plugins/studio-motion/camera-filter.c b/plugins/studio-motion/camera-filter.c
+new file mode 100644
+index 0000000..f89d64f
+--- /dev/null
++++ b/plugins/studio-motion/camera-filter.c
+@@ -0,0 +1,504 @@
++#include <obs-module.h>
++#include <graphics/vec2.h>
++#include <util/platform.h>
++#include <util/threading.h>
++#include <math.h>
++#include <stdlib.h>
++
++#define MEASURE_CX 64
++#define MEASURE_CY 36
++#define MEASURE_PIXELS (MEASURE_CX * MEASURE_CY)
++
++enum measure_state { MEASURE_IDLE, MEASURE_WANTED, MEASURE_STAGED };
++
++struct camera {
++	obs_source_t *source;
++	gs_effect_t *effect;
++	gs_texrender_t *frame;
++	gs_texrender_t *calm[2];
++	gs_texrender_t *measure;
++	gs_stagesurf_t *stage;
++	int calm_index;
++	bool has_calm;
++	uint32_t calm_cx, calm_cy;
++
++	/* The frame is drawn once per tick, however often it is shown */
++	bool frame_due;
++	bool frame_ready;
++	bool placed;
++	volatile long measure_state;
++	int measure_tries;
++
++	float brightness;
++	float contrast;
++	float shadows;
++	float highlights;
++	float saturation;
++	float temperature;
++	float tint;
++	float denoise;
++	float sharpness;
++	float skin;
++	float zoom;
++	struct vec2 position;
++	bool mirror;
++};
++
++static const char *const values[] = {"brightness",  "contrast", "shadows", "highlights", "saturation",
++				     "temperature", "tint",     "denoise", "sharpness",  "skin"};
++#define VALUE_COUNT (sizeof(values) / sizeof(values[0]))
++
++struct preset {
++	const char *id;
++	int values[VALUE_COUNT];
++};
++
++static const struct preset presets[] = {
++	{"Preset.Natural", {5, 5, 10, 10, 5, 0, 0, 25, 15, 0}},
++	{"Preset.Dark", {35, 5, 35, 0, 10, 0, 0, 65, 10, 0}},
++	{"Preset.Warm", {10, 5, 15, 15, 10, 30, 5, 30, 10, 20}},
++	{"Preset.Neon", {5, 20, 15, 0, 40, -20, 20, 40, 20, 0}},
++};
++#define PRESET_COUNT (sizeof(presets) / sizeof(presets[0]))
++
++static const char *camera_name(void *unused)
++{
++	UNUSED_PARAMETER(unused);
++	return obs_module_text("Camera");
++}
++
++static void camera_update(void *data, obs_data_t *settings)
++{
++	struct camera *c = data;
++
++	c->brightness = (float)obs_data_get_int(settings, "brightness") / 100.0f;
++	c->contrast = (float)obs_data_get_int(settings, "contrast") / 100.0f;
++	c->shadows = (float)obs_data_get_int(settings, "shadows") / 100.0f;
++	c->highlights = (float)obs_data_get_int(settings, "highlights") / 100.0f;
++	c->saturation = (float)obs_data_get_int(settings, "saturation") / 100.0f;
++	c->temperature = (float)obs_data_get_int(settings, "temperature") / 100.0f;
++	c->tint = (float)obs_data_get_int(settings, "tint") / 100.0f;
++	c->denoise = (float)obs_data_get_int(settings, "denoise") / 100.0f;
++	c->sharpness = (float)obs_data_get_int(settings, "sharpness") / 100.0f;
++	c->skin = (float)obs_data_get_int(settings, "skin") / 100.0f;
++	c->zoom = (float)obs_data_get_int(settings, "zoom") / 100.0f;
++	c->zoom = c->zoom < 1.0f ? 1.0f : c->zoom;
++	vec2_set(&c->position, (float)obs_data_get_int(settings, "position_x") / 100.0f,
++		 (float)obs_data_get_int(settings, "position_y") / 100.0f);
++	c->mirror = obs_data_get_bool(settings, "mirror");
++	/* Resetting to the defaults must not move the filter again */
++	if (c->placed)
++		obs_data_set_bool(settings, "placed", true);
++	else
++		c->placed = obs_data_get_bool(settings, "placed");
++}
++
++static void camera_destroy(void *data)
++{
++	struct camera *c = data;
++
++	obs_enter_graphics();
++	gs_effect_destroy(c->effect);
++	gs_texrender_destroy(c->frame);
++	gs_texrender_destroy(c->calm[0]);
++	gs_texrender_destroy(c->calm[1]);
++	gs_texrender_destroy(c->measure);
++	gs_stagesurface_destroy(c->stage);
++	obs_leave_graphics();
++	bfree(c);
++}
++
++static void *camera_create(obs_data_t *settings, obs_source_t *source)
++{
++	struct camera *c = bzalloc(sizeof(*c));
++	c->source = source;
++	c->frame_due = true;
++
++	char *file = obs_module_file("camera.effect");
++	char *errors = NULL;
++	obs_enter_graphics();
++	c->effect = gs_effect_create_from_file(file, &errors);
++	if (c->effect) {
++		c->frame = gs_texrender_create(GS_BGRA, GS_ZS_NONE);
++		/* An average over time needs more than 8 bits, or dark parts would freeze */
++		c->calm[0] = gs_texrender_create(GS_RGBA16F, GS_ZS_NONE);
++		c->calm[1] = gs_texrender_create(GS_RGBA16F, GS_ZS_NONE);
++		c->measure = gs_texrender_create(GS_BGRA, GS_ZS_NONE);
++		c->stage = gs_stagesurface_create(MEASURE_CX, MEASURE_CY, GS_BGRA);
++	}
++	obs_leave_graphics();
++	bfree(file);
++
++	if (!c->effect) {
++		blog(LOG_ERROR, "[studio-motion] camera.effect: %s", errors ? errors : "not found");
++		bfree(errors);
++		camera_destroy(c);
++		return NULL;
++	}
++	bfree(errors);
++
++	camera_update(c, settings);
++	return c;
++}
++
++static float luma_of(float r, float g, float b)
++{
++	return 0.2126f * r + 0.7152f * g + 0.0722f * b;
++}
++
++static int compare_floats(const void *a, const void *b)
++{
++	const float x = *(const float *)a;
++	const float y = *(const float *)b;
++	return (x > y) - (x < y);
++}
++
++static int percent(float value, int low, int high)
++{
++	const int rounded = (int)lroundf(value * 100.0f);
++	return rounded < low ? low : rounded > high ? high : rounded;
++}
++
++/* Finds settings for the picture as it comes from the camera. Must match the order of grade() in the effect. */
++static bool apply_measurement(struct camera *c, const uint8_t *pixels, uint32_t linesize)
++{
++	static const float target = 0.44f;
++	float *lumas = bmalloc(sizeof(float) * MEASURE_PIXELS);
++	size_t count = 0;
++	size_t pale = 0;
++	float red = 0.0f, green = 0.0f, blue = 0.0f, mean = 0.0f;
++
++	/* The person sits in the middle, a bright window or a dark corner at the edge does not matter */
++	for (int y = MEASURE_CY / 8; y < MEASURE_CY; y++) {
++		for (int x = MEASURE_CX / 5; x < MEASURE_CX - MEASURE_CX / 5; x++) {
++			const uint8_t *p = pixels + y * linesize + x * 4;
++			const float r = p[2] / 255.0f, g = p[1] / 255.0f, b = p[0] / 255.0f;
++			const float luma = luma_of(r, g, b);
++			lumas[count++] = luma;
++			mean += luma;
++
++			/* Only pale colors tell something about the light, a red shirt is just red */
++			const float most = fmaxf(r, fmaxf(g, b));
++			const float least = fminf(r, fminf(g, b));
++			if (luma > 0.04f && luma < 0.95f && most - least < 0.4f * most) {
++				red += r;
++				green += g;
++				blue += b;
++				pale++;
++			}
++		}
++	}
++	mean /= (float)count;
++	if (mean < 0.004f) {
++		/* Covered or still black */
++		bfree(lumas);
++		return false;
++	}
++	qsort(lumas, count, sizeof(float), compare_floats);
++	const float dark = lumas[count / 20];
++	const float bright = lumas[count - count / 20 - 1];
++	bfree(lumas);
++
++	/* The curve that brings the mean to the target, two thirds of it because a face is often in the shadow */
++	const float limited = mean > 0.9f ? 0.9f : mean;
++	const float exponent = logf(target) / logf(limited);
++	const float brightness = -log2f(exponent) / 1.5f * 0.8f;
++	const float used = powf(2.0f, -1.5f * (brightness > 1.0f ? 1.0f : brightness < -1.0f ? -1.0f : brightness));
++	const float spread = powf(bright, used) - powf(dark > 0.001f ? dark : 0.001f, used);
++	const float contrast = spread > 0.05f ? 0.62f / spread - 1.0f : 0.0f;
++
++	/* Pale colors are about gray on average. Only half of it, skin is a bit red and colored light may be wanted. */
++	float temperature = 0.0f, tint = 0.0f;
++	if (pale > count / 8) {
++		const float gray = (red + green + blue) / 3.0f;
++		temperature = (blue - red) / gray / 0.44f * 0.5f;
++		tint = (green - (red + blue) / 2.0f) / gray / 0.24f * 0.5f;
++	}
++
++	obs_data_t *settings = obs_source_get_settings(c->source);
++	obs_data_set_int(settings, "brightness", percent(brightness, -60, 80));
++	obs_data_set_int(settings, "contrast", percent(contrast * 0.6f, -10, 25));
++	obs_data_set_int(settings, "shadows", percent(0.35f - mean, 0, 30));
++	obs_data_set_int(settings, "highlights", bright > 0.9f ? 30 : 0);
++	obs_data_set_int(settings, "temperature", percent(temperature, -35, 35));
++	obs_data_set_int(settings, "tint", percent(tint, -30, 30));
++	obs_data_set_int(settings, "denoise", mean < 0.15f ? 70 : mean < 0.3f ? 50 : 25);
++	obs_source_update(c->source, settings);
++	obs_data_release(settings);
++	obs_source_update_properties(c->source);
++	return true;
++}
++
++/* A camera filter is of most use before all others, above all before the background is removed. Only when it is new,
++ * afterwards the order belongs to the user. */
++static void place_first(struct camera *c)
++{
++	obs_source_t *parent = obs_filter_get_parent(c->source);
++	if (!parent)
++		return;
++	c->placed = true;
++	obs_data_t *settings = obs_source_get_settings(c->source);
++	obs_data_set_bool(settings, "placed", true);
++	obs_data_release(settings);
++	obs_source_filter_set_order(parent, c->source, OBS_ORDER_MOVE_TOP);
++}
++
++static void camera_tick(void *data, float seconds)
++{
++	struct camera *c = data;
++	UNUSED_PARAMETER(seconds);
++
++	c->frame_due = true;
++	if (!c->placed)
++		place_first(c);
++
++	if (os_atomic_load_long(&c->measure_state) == MEASURE_STAGED) {
++		uint8_t *pixels = NULL;
++		uint32_t linesize = 0;
++		uint8_t *copy = NULL;
++
++		obs_enter_graphics();
++		if (gs_stagesurface_map(c->stage, &pixels, &linesize)) {
++			copy = bmemdup(pixels, (size_t)linesize * MEASURE_CY);
++			gs_stagesurface_unmap(c->stage);
++		}
++		obs_leave_graphics();
++		/* A camera that has just been switched on is black for a moment, then it is measured again */
++		const bool done = copy && apply_measurement(c, copy, linesize);
++		os_atomic_set_long(&c->measure_state, done || --c->measure_tries <= 0 ? MEASURE_IDLE : MEASURE_WANTED);
++		bfree(copy);
++	}
++}
++
++static void set_texture(struct camera *c, const char *name, gs_texture_t *texture)
++{
++	gs_effect_set_texture(gs_effect_get_param_by_name(c->effect, name), texture);
++}
++
++static void set_float(struct camera *c, const char *name, float value)
++{
++	gs_effect_set_float(gs_effect_get_param_by_name(c->effect, name), value);
++}
++
++static bool begin_pass(gs_texrender_t *render, uint32_t cx, uint32_t cy)
++{
++	gs_texrender_reset(render);
++	if (!gs_texrender_begin_with_color_space(render, cx, cy, GS_CS_SRGB))
++		return false;
++	struct vec4 clear;
++	vec4_zero(&clear);
++	gs_clear(GS_CLEAR_COLOR, &clear, 0.0f, 0);
++	gs_ortho(0.0f, (float)cx, 0.0f, (float)cy, -100.0f, 100.0f);
++	return true;
++}
++
++static void draw_measure(struct camera *c)
++{
++	gs_effect_t *effect = obs_get_base_effect(OBS_EFFECT_DEFAULT);
++	if (!begin_pass(c->measure, MEASURE_CX, MEASURE_CY))
++		return;
++	gs_effect_set_texture(gs_effect_get_param_by_name(effect, "image"), gs_texrender_get_texture(c->frame));
++	while (gs_effect_loop(effect, "Draw"))
++		gs_draw_sprite(NULL, 0, MEASURE_CX, MEASURE_CY);
++	gs_texrender_end(c->measure);
++	gs_stage_texture(c->stage, gs_texrender_get_texture(c->measure));
++	os_atomic_set_long(&c->measure_state, MEASURE_STAGED);
++}
++
++static void draw_calm(struct camera *c, uint32_t cx, uint32_t cy)
++{
++	if (c->calm_cx != cx || c->calm_cy != cy)
++		c->has_calm = false;
++
++	const int next = 1 - c->calm_index;
++	if (!begin_pass(c->calm[next], cx, cy))
++		return;
++	struct vec2 pixel;
++	vec2_set(&pixel, 1.0f / (float)cx, 1.0f / (float)cy);
++	set_texture(c, "image", gs_texrender_get_texture(c->frame));
++	set_texture(c, "last", c->has_calm ? gs_texrender_get_texture(c->calm[c->calm_index])
++					   : gs_texrender_get_texture(c->frame));
++	gs_effect_set_vec2(gs_effect_get_param_by_name(c->effect, "pixel"), &pixel);
++	set_float(c, "denoise", c->denoise);
++	while (gs_effect_loop(c->effect, "Calm"))
++		gs_draw_sprite(NULL, 0, cx, cy);
++	gs_texrender_end(c->calm[next]);
++
++	c->calm_index = next;
++	c->calm_cx = cx;
++	c->calm_cy = cy;
++	c->has_calm = true;
++}
++
++static bool draw_frame(struct camera *c, obs_source_t *target, obs_source_t *parent, uint32_t cx, uint32_t cy)
++{
++	gs_blend_state_push();
++	gs_blend_function_separate(GS_BLEND_SRCALPHA, GS_BLEND_INVSRCALPHA, GS_BLEND_ONE, GS_BLEND_INVSRCALPHA);
++	const bool success = begin_pass(c->frame, cx, cy);
++	if (success) {
++		const uint32_t flags = obs_source_get_output_flags(parent);
++		if (target == parent && !(flags & (OBS_SOURCE_CUSTOM_DRAW | OBS_SOURCE_ASYNC)))
++			obs_source_default_render(target);
++		else
++			obs_source_video_render(target);
++		gs_texrender_end(c->frame);
++
++		gs_enable_blending(false);
++		if (os_atomic_load_long(&c->measure_state) == MEASURE_WANTED)
++			draw_measure(c);
++		if (c->denoise > 0.001f)
++			draw_calm(c, cx, cy);
++		else
++			c->has_calm = false;
++	}
++	gs_blend_state_pop();
++	return success;
++}
++
++static void camera_render(void *data, gs_effect_t *unused)
++{
++	struct camera *c = data;
++	UNUSED_PARAMETER(unused);
++
++	obs_source_t *target = obs_filter_get_target(c->source);
++	obs_source_t *parent = obs_filter_get_parent(c->source);
++	const uint32_t cx = target ? obs_source_get_base_width(target) : 0;
++	const uint32_t cy = target ? obs_source_get_base_height(target) : 0;
++	if (!parent || !cx || !cy) {
++		obs_source_skip_video_filter(c->source);
++		return;
++	}
++
++	/* Everything works with the values as they are stored, that is how a picture is adjusted by eye */
++	const bool linear = gs_set_linear_srgb(false);
++	const bool srgb = gs_framebuffer_srgb_enabled();
++	gs_enable_framebuffer_srgb(false);
++
++	if (c->frame_due) {
++		c->frame_due = false;
++		c->frame_ready = draw_frame(c, target, parent, cx, cy);
++	}
++
++	gs_texture_t *texture = c->has_calm ? gs_texrender_get_texture(c->calm[c->calm_index])
++					    : gs_texrender_get_texture(c->frame);
++	if (c->frame_ready && texture) {
++		struct vec2 pixel;
++		vec2_set(&pixel, 1.0f / (float)cx, 1.0f / (float)cy);
++		set_texture(c, "image", texture);
++		gs_effect_set_vec2(gs_effect_get_param_by_name(c->effect, "pixel"), &pixel);
++		gs_effect_set_vec2(gs_effect_get_param_by_name(c->effect, "position"), &c->position);
++		set_float(c, "exponent", powf(2.0f, -1.5f * c->brightness));
++		set_float(c, "contrast", 1.0f + c->contrast);
++		set_float(c, "shadows", c->shadows);
++		set_float(c, "highlights", c->highlights);
++		set_float(c, "saturation", 1.0f + c->saturation);
++		set_float(c, "temperature", c->temperature);
++		set_float(c, "tint", c->tint);
++		set_float(c, "sharpness", c->sharpness);
++		set_float(c, "skin", c->skin);
++		set_float(c, "zoom", c->zoom);
++		set_float(c, "mirror", c->mirror ? 1.0f : 0.0f);
++		while (gs_effect_loop(c->effect, "Draw"))
++			gs_draw_sprite(NULL, 0, cx, cy);
++	}
++
++	gs_enable_framebuffer_srgb(srgb);
++	gs_set_linear_srgb(linear);
++}
++
++static bool auto_clicked(obs_properties_t *props, obs_property_t *property, void *data)
++{
++	struct camera *c = data;
++	UNUSED_PARAMETER(props);
++	UNUSED_PARAMETER(property);
++
++	if (!c)
++		return false;
++	c->measure_tries = 300;
++	os_atomic_set_long(&c->measure_state, MEASURE_WANTED);
++	return false;
++}
++
++static bool preset_clicked(obs_properties_t *props, obs_property_t *property, void *data)
++{
++	struct camera *c = data;
++	UNUSED_PARAMETER(props);
++
++	const char *name = obs_property_name(property);
++	for (size_t i = 0; c && i < PRESET_COUNT; i++) {
++		if (strcmp(presets[i].id, name) != 0)
++			continue;
++		obs_data_t *settings = obs_source_get_settings(c->source);
++		for (size_t v = 0; v < VALUE_COUNT; v++)
++			obs_data_set_int(settings, values[v], presets[i].values[v]);
++		obs_source_update(c->source, settings);
++		obs_data_release(settings);
++		return true;
++	}
++	return false;
++}
++
++static void add_slider(obs_properties_t *props, const char *name, const char *text, int low, int high)
++{
++	obs_property_t *p = obs_properties_add_int_slider(props, name, obs_module_text(text), low, high, 1);
++	obs_property_int_set_suffix(p, " %");
++}
++
++static obs_properties_t *camera_properties(void *data)
++{
++	obs_properties_t *props = obs_properties_create();
++
++	obs_properties_t *quick = obs_properties_create();
++	obs_properties_add_button2(quick, "auto", obs_module_text("Camera.Auto"), auto_clicked, data);
++	for (size_t i = 0; i < PRESET_COUNT; i++)
++		obs_properties_add_button2(quick, presets[i].id, obs_module_text(presets[i].id), preset_clicked,
++					   data);
++	obs_properties_add_group(props, "quick", obs_module_text("Camera.Quick"), OBS_GROUP_NORMAL, quick);
++
++	obs_properties_t *light = obs_properties_create();
++	add_slider(light, "brightness", "Camera.Brightness", -100, 100);
++	add_slider(light, "contrast", "Camera.Contrast", -50, 100);
++	add_slider(light, "shadows", "Camera.Shadows", 0, 100);
++	add_slider(light, "highlights", "Camera.Highlights", 0, 100);
++	obs_properties_add_group(props, "light", obs_module_text("Camera.Light"), OBS_GROUP_NORMAL, light);
++
++	obs_properties_t *color = obs_properties_create();
++	add_slider(color, "saturation", "Camera.Saturation", -100, 100);
++	add_slider(color, "temperature", "Camera.Temperature", -100, 100);
++	add_slider(color, "tint", "Camera.Tint", -100, 100);
++	obs_properties_add_group(props, "color", obs_module_text("Camera.Color"), OBS_GROUP_NORMAL, color);
++
++	obs_properties_t *picture = obs_properties_create();
++	add_slider(picture, "denoise", "Camera.Denoise", 0, 100);
++	add_slider(picture, "sharpness", "Camera.Sharpness", 0, 100);
++	add_slider(picture, "skin", "Camera.Skin", 0, 100);
++	obs_properties_add_group(props, "picture", obs_module_text("Camera.Picture"), OBS_GROUP_NORMAL, picture);
++
++	obs_properties_t *crop = obs_properties_create();
++	add_slider(crop, "zoom", "Camera.Zoom", 100, 400);
++	add_slider(crop, "position_x", "Camera.PositionX", -100, 100);
++	add_slider(crop, "position_y", "Camera.PositionY", -100, 100);
++	obs_properties_add_bool(crop, "mirror", obs_module_text("Camera.Mirror"));
++	obs_properties_add_group(props, "crop", obs_module_text("Camera.Crop"), OBS_GROUP_NORMAL, crop);
++	return props;
++}
++
++static void camera_defaults(obs_data_t *settings)
++{
++	obs_data_set_default_int(settings, "denoise", 30);
++	obs_data_set_default_int(settings, "zoom", 100);
++}
++
++struct obs_source_info studio_camera = {
++	.id = "studio_camera",
++	.type = OBS_SOURCE_TYPE_FILTER,
++	.output_flags = OBS_SOURCE_VIDEO | OBS_SOURCE_CUSTOM_DRAW,
++	.get_name = camera_name,
++	.create = camera_create,
++	.destroy = camera_destroy,
++	.update = camera_update,
++	.get_defaults = camera_defaults,
++	.get_properties = camera_properties,
++	.video_tick = camera_tick,
++	.video_render = camera_render,
++};
 diff --git a/plugins/studio-motion/cmake/windows/obs-module.rc.in b/plugins/studio-motion/cmake/windows/obs-module.rc.in
 new file mode 100644
 index 0000000..c4b3f83
@@ -67503,12 +68208,182 @@ index 0000000..c4b3f83
 +    VALUE "Translation", 0x0409, 0x04B0
 +  END
 +END
+diff --git a/plugins/studio-motion/data/camera.effect b/plugins/studio-motion/data/camera.effect
+new file mode 100644
+index 0000000..d71ca38
+--- /dev/null
++++ b/plugins/studio-motion/data/camera.effect
+@@ -0,0 +1,164 @@
++uniform float4x4 ViewProj;
++uniform texture2d image;
++uniform texture2d last;
++uniform float2 pixel;
++uniform float2 position;
++uniform float denoise;
++uniform float exponent;
++uniform float contrast;
++uniform float shadows;
++uniform float highlights;
++uniform float saturation;
++uniform float temperature;
++uniform float tint;
++uniform float sharpness;
++uniform float skin;
++uniform float zoom;
++uniform float mirror;
++
++sampler_state samp {
++	Filter   = Linear;
++	AddressU = Clamp;
++	AddressV = Clamp;
++};
++
++struct VertData {
++	float2 uv  : TEXCOORD0;
++	float4 pos : POSITION;
++};
++
++struct FragData {
++	float2 uv  : TEXCOORD0;
++};
++
++VertData VSDefault(VertData v_in)
++{
++	VertData v;
++	v.uv  = v_in.uv;
++	v.pos = mul(float4(v_in.pos.xyz, 1.0), ViewProj);
++	return v;
++}
++
++float lumaOf(float3 c)
++{
++	return dot(c, float3(0.2126, 0.7152, 0.0722));
++}
++
++/* Averages over time where nothing moves. What moves is taken at once, or it would leave a trail, and smoothed over its
++ * neighbors a little instead. Noise in the color is the ugliest and can always be smoothed. */
++float4 PSCalm(FragData f_in) : TARGET
++{
++	float2 uv = f_in.uv;
++	float4 now = image.Sample(samp, uv);
++	float4 before = last.Sample(samp, uv);
++	float3 now_around = float3(0.0, 0.0, 0.0);
++	float3 before_around = float3(0.0, 0.0, 0.0);
++	float3 squares = float3(0.0, 0.0, 0.0);
++	for (int y = -1; y <= 1; y++) {
++		for (int x = -1; x <= 1; x++) {
++			/* Between the pixels, so that each sample is the mean of four */
++			float2 at = uv + (float2(float(x), float(y)) * 2.5 + 0.5) * pixel;
++			float3 other = image.Sample(samp, at).rgb;
++			now_around += other;
++			squares += other * other;
++			before_around += last.Sample(samp, at).rgb;
++		}
++	}
++	now_around /= 9.0;
++	before_around /= 9.0;
++
++	/* What was there before must fit to what is around now, or an outline that has moved on would stay visible */
++	float3 spread = sqrt(max(squares / 9.0 - now_around * now_around, float3(0.0, 0.0, 0.0)));
++	float3 room = spread * 1.2 + 0.004 + denoise * 0.012;
++	before.rgb = clamp(before.rgb, now_around - room, now_around + room);
++
++	float difference = abs(lumaOf(now_around) - lumaOf(before_around));
++	float moved = smoothstep(0.003 + denoise * 0.010, 0.010 + denoise * 0.028, difference);
++	float3 color = now_around + (lumaOf(now.rgb) - lumaOf(now_around));
++	float3 fresh = lerp(now.rgb, color, min(denoise * 1.4, 1.0));
++	fresh = lerp(fresh, now_around, moved * denoise * 0.55);
++	float take = lerp(lerp(0.6, 0.08, denoise), 1.0, moved);
++	return float4(lerp(before.rgb, fresh, take), now.a);
++}
++
++technique Calm
++{
++	pass
++	{
++		vertex_shader = VSDefault(v_in);
++		pixel_shader  = PSCalm(f_in);
++	}
++}
++
++/* The order matters for auto_clicked() too, see apply_measurement() */
++float3 grade(float3 c)
++{
++	float y = lumaOf(c);
++	c *= float3(1.0 + 0.22 * temperature + 0.08 * tint, 1.0 - 0.16 * tint, 1.0 - 0.22 * temperature + 0.08 * tint);
++	c *= y / max(lumaOf(c), 0.0001);
++
++	c = pow(saturate(c), float3(exponent, exponent, exponent));
++
++	y = lumaOf(c);
++	float dark = 1.0 - y;
++	float wanted = y + 2.4 * shadows * y * dark * dark * dark - 2.4 * highlights * y * y * y * dark;
++	c *= wanted / max(y, 0.0001);
++
++	c = (c - 0.5) * contrast + 0.5;
++	y = lumaOf(c);
++	return saturate(lerp(float3(y, y, y), c, saturation));
++}
++
++float4 PSDraw(FragData f_in) : TARGET
++{
++	float2 uv = f_in.uv;
++	uv.x = lerp(uv.x, 1.0 - uv.x, mirror);
++	uv = (uv - 0.5) / zoom + 0.5 + position * (0.5 - 0.5 / zoom);
++	float4 c = image.Sample(samp, uv);
++	float3 detail = float3(0.0, 0.0, 0.0);
++
++	if (sharpness > 0.001) {
++		float3 around = image.Sample(samp, uv + float2(pixel.x, 0.0) * 1.5).rgb;
++		around += image.Sample(samp, uv - float2(pixel.x, 0.0) * 1.5).rgb;
++		around += image.Sample(samp, uv + float2(0.0, pixel.y) * 1.5).rgb;
++		around += image.Sample(samp, uv - float2(0.0, pixel.y) * 1.5).rgb;
++		float d = lumaOf(c.rgb - around * 0.25);
++		/* Very small differences are noise, very large ones would get bright borders */
++		d = sign(d) * clamp(abs(d) - 0.006, 0.0, 0.08) * sharpness * 1.6;
++		detail = float3(d, d, d);
++	}
++
++	if (skin > 0.001) {
++		/* Only colors like the middle one count, so that eyes, beard and outlines stay sharp */
++		float3 sum = c.rgb;
++		float weight = 1.0;
++		for (int i = 0; i < 16; i++) {
++			float r = sqrt((float(i) + 0.5) / 16.0);
++			float a = float(i) * 2.3999632;
++			float2 o = float2(cos(a), sin(a)) * r * 0.007;
++			o.x *= pixel.x / pixel.y;
++			float3 other = image.Sample(samp, uv + o).rgb;
++			float3 apart = other - c.rgb;
++			float w = exp(-dot(apart, apart) * 260.0);
++			sum += other * w;
++			weight += w;
++		}
++		float y = lumaOf(c.rgb);
++		float red = (c.r - y) / max(y, 0.05);
++		float blue = (c.b - y) / max(y, 0.05);
++		float is_skin = smoothstep(0.02, 0.15, red) * (1.0 - smoothstep(0.0, 0.25, blue));
++		c.rgb = lerp(c.rgb, sum / weight, skin * is_skin);
++	}
++
++	c.rgb = grade(saturate(c.rgb + detail));
++	return c;
++}
++
++technique Draw
++{
++	pass
++	{
++		vertex_shader = VSDefault(v_in);
++		pixel_shader  = PSDraw(f_in);
++	}
++}
 diff --git a/plugins/studio-motion/data/locale/de-DE.ini b/plugins/studio-motion/data/locale/de-DE.ini
 new file mode 100644
-index 0000000..53e19bd
+index 0000000..b49ba9a
 --- /dev/null
 +++ b/plugins/studio-motion/data/locale/de-DE.ini
-@@ -0,0 +1,57 @@
+@@ -0,0 +1,82 @@
 +AnimatedText="Animierter Text"
 +AnimatedLogo="Animiertes Logo"
 +Stinger="Eigener Stinger"
@@ -67566,12 +68441,37 @@ index 0000000..53e19bd
 +Stinger.Sound.Arcade="Arcade (8-Bit)"
 +Stinger.Sound.None="Kein Sound"
 +Stinger.Sound.Test="Sound anhören"
++Camera="Kamera-Einstellungen"
++Camera.Quick="Schnell einstellen"
++Camera.Auto="Automatisch anpassen"
++Preset.Natural="Natürlich"
++Preset.Dark="Dunkler Raum"
++Preset.Warm="Warm"
++Preset.Neon="Neon"
++Camera.Light="Licht"
++Camera.Brightness="Helligkeit"
++Camera.Contrast="Kontrast"
++Camera.Shadows="Dunkle Stellen aufhellen"
++Camera.Highlights="Helle Stellen abdunkeln"
++Camera.Color="Farbe"
++Camera.Saturation="Sättigung"
++Camera.Temperature="Kalt / warm"
++Camera.Tint="Grün / Magenta"
++Camera.Picture="Bild"
++Camera.Denoise="Rauschen verringern"
++Camera.Sharpness="Schärfe"
++Camera.Skin="Haut glätten"
++Camera.Crop="Ausschnitt"
++Camera.Zoom="Zoom"
++Camera.PositionX="Links / rechts"
++Camera.PositionY="Hoch / runter"
++Camera.Mirror="Spiegeln"
 diff --git a/plugins/studio-motion/data/locale/en-US.ini b/plugins/studio-motion/data/locale/en-US.ini
 new file mode 100644
-index 0000000..390fa96
+index 0000000..21c0d98
 --- /dev/null
 +++ b/plugins/studio-motion/data/locale/en-US.ini
-@@ -0,0 +1,57 @@
+@@ -0,0 +1,82 @@
 +AnimatedText="Animated Text"
 +AnimatedLogo="Animated Logo"
 +Stinger="Custom Stinger"
@@ -67629,6 +68529,31 @@ index 0000000..390fa96
 +Stinger.Sound.Arcade="Arcade (8-bit)"
 +Stinger.Sound.None="No sound"
 +Stinger.Sound.Test="Listen to the sound"
++Camera="Camera Settings"
++Camera.Quick="Quick Setup"
++Camera.Auto="Adjust Automatically"
++Preset.Natural="Natural"
++Preset.Dark="Dark Room"
++Preset.Warm="Warm"
++Preset.Neon="Neon"
++Camera.Light="Light"
++Camera.Brightness="Brightness"
++Camera.Contrast="Contrast"
++Camera.Shadows="Lift Shadows"
++Camera.Highlights="Lower Highlights"
++Camera.Color="Color"
++Camera.Saturation="Saturation"
++Camera.Temperature="Cold / Warm"
++Camera.Tint="Green / Magenta"
++Camera.Picture="Picture"
++Camera.Denoise="Reduce Noise"
++Camera.Sharpness="Sharpness"
++Camera.Skin="Smooth Skin"
++Camera.Crop="Crop"
++Camera.Zoom="Zoom"
++Camera.PositionX="Left / Right"
++Camera.PositionY="Up / Down"
++Camera.Mirror="Mirror"
 diff --git a/plugins/studio-motion/data/logo.png b/plugins/studio-motion/data/logo.png
 new file mode 100644
 index 0000000000000000000000000000000000000000..77d355fac5aefad6fe9ee32db7c7a88fa81f0327
@@ -74732,10 +75657,10 @@ index 0000000..48e4e9b
 +};
 diff --git a/plugins/studio-motion/studio-motion.c b/plugins/studio-motion/studio-motion.c
 new file mode 100644
-index 0000000..ca6fd42
+index 0000000..2af3d15
 --- /dev/null
 +++ b/plugins/studio-motion/studio-motion.c
-@@ -0,0 +1,23 @@
+@@ -0,0 +1,25 @@
 +#include <obs-module.h>
 +
 +OBS_DECLARE_MODULE()
@@ -74746,6 +75671,7 @@ index 0000000..ca6fd42
 +	return "STREAMCORE STUDIO animated texts, logos and stingers";
 +}
 +
++extern struct obs_source_info studio_camera;
 +extern struct obs_source_info studio_text;
 +extern struct obs_source_info studio_logo;
 +extern struct obs_source_info studio_stinger;
@@ -74753,6 +75679,7 @@ index 0000000..ca6fd42
 +
 +bool obs_module_load(void)
 +{
++	obs_register_source(&studio_camera);
 +	obs_register_source(&studio_text);
 +	obs_register_source(&studio_logo);
 +	obs_register_source(&studio_stinger_sound);
