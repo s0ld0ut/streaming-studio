@@ -56,7 +56,7 @@ index 9993474..e64690a 100644
          "ENABLE_BROWSER": true,
          "ENABLE_SCRIPTING": false,
 diff --git a/frontend/CMakeLists.txt b/frontend/CMakeLists.txt
-index 3883a53..2f2c525 100644
+index 3883a53..4db1456 100644
 --- a/frontend/CMakeLists.txt
 +++ b/frontend/CMakeLists.txt
 @@ -59,6 +59,23 @@ include(cmake/ui-utility.cmake)
@@ -75,7 +75,7 @@ index 3883a53..2f2c525 100644
 +endif()
 +string(REPLACE "." "," STUDIO_VERSION_COMMA "${STUDIO_VERSION}")
 +set_source_files_properties(
-+  utility/StudioUpdater.cpp widgets/OBSBasic_StudioLook.cpp dialogs/OBSAbout.cpp
++  utility/StudioBackup.cpp utility/StudioUpdater.cpp widgets/OBSBasic_StudioLook.cpp dialogs/OBSAbout.cpp
 +  PROPERTIES
 +    COMPILE_DEFINITIONS "STUDIO_VERSION=\"${STUDIO_VERSION}\";STREAMING_STUDIO_BUILD=${STREAMING_STUDIO_BUILD};STREAMING_STUDIO_REPO=\"${STREAMING_STUDIO_REPO}\""
 +)
@@ -333,30 +333,36 @@ index bbe0063..c6aeb76 100644
 -#define DEFAULT_THEME "com.obsproject.Yami.Original"
 +#define DEFAULT_THEME "studio.streaming.Neon"
 diff --git a/frontend/cmake/ui-dialogs.cmake b/frontend/cmake/ui-dialogs.cmake
-index ec1c96c..ce37f82 100644
+index ec1c96c..657425f 100644
 --- a/frontend/cmake/ui-dialogs.cmake
 +++ b/frontend/cmake/ui-dialogs.cmake
-@@ -43,4 +43,10 @@ target_sources(
+@@ -43,4 +43,14 @@ target_sources(
      dialogs/OBSRemux.hpp
      dialogs/OBSWhatsNew.cpp
      dialogs/OBSWhatsNew.hpp
 +    dialogs/BestSettings.cpp
 +    dialogs/BestSettings.hpp
++    dialogs/MicSetup.cpp
++    dialogs/MicSetup.hpp
 +    dialogs/StreamReportDialog.cpp
 +    dialogs/StreamReportDialog.hpp
++    dialogs/StudioSearch.cpp
++    dialogs/StudioSearch.hpp
 +    dialogs/TwitchStatsSetup.cpp
 +    dialogs/TwitchStatsSetup.hpp
  )
 diff --git a/frontend/cmake/ui-utility.cmake b/frontend/cmake/ui-utility.cmake
-index 387385d..2e5e274 100644
+index 387385d..83a0c35 100644
 --- a/frontend/cmake/ui-utility.cmake
 +++ b/frontend/cmake/ui-utility.cmake
-@@ -43,6 +43,16 @@ target_sources(
+@@ -43,6 +43,18 @@ target_sources(
      utility/QuickTransition.hpp
      utility/RemoteTextThread.cpp
      utility/RemoteTextThread.hpp
 +    utility/StreamReport.cpp
 +    utility/StreamReport.hpp
++    utility/StudioBackup.cpp
++    utility/StudioBackup.hpp
 +    utility/StudioElevation.cpp
 +    utility/StudioElevation.hpp
 +    utility/StudioMigration.cpp
@@ -369,22 +375,25 @@ index 387385d..2e5e274 100644
      utility/RemuxEntryPathItemDelegate.hpp
      utility/RemuxQueueModel.cpp
 diff --git a/frontend/cmake/ui-widgets.cmake b/frontend/cmake/ui-widgets.cmake
-index dd60fbe..46fe99f 100644
+index dd60fbe..af541cb 100644
 --- a/frontend/cmake/ui-widgets.cmake
 +++ b/frontend/cmake/ui-widgets.cmake
-@@ -38,6 +38,7 @@ target_sources(
+@@ -38,6 +38,8 @@ target_sources(
      widgets/OBSBasic_Service.cpp
      widgets/OBSBasic_StatusBar.cpp
      widgets/OBSBasic_Streaming.cpp
++    widgets/OBSBasic_StudioBackup.cpp
 +    widgets/OBSBasic_StudioLook.cpp
      widgets/OBSBasic_StudioMode.cpp
      widgets/OBSBasic_SysTray.cpp
      widgets/OBSBasic_Transitions.cpp
-@@ -59,4 +60,6 @@ target_sources(
+@@ -59,4 +61,8 @@ target_sources(
      widgets/OBSQTDisplay.hpp
      widgets/StatusBarWidget.cpp
      widgets/StatusBarWidget.hpp
 +    widgets/StudioHeader.cpp
++    widgets/StudioHighlight.cpp
++    widgets/StudioHighlight.hpp
 +    widgets/StudioHeader.hpp
  )
 diff --git a/frontend/cmake/windows/obs-studio.ico b/frontend/cmake/windows/obs-studio.ico
@@ -4773,10 +4782,20 @@ index 0000000..efe2bef
 +- **Roy Shilkrot, Kaito Udagawa** – Webcam-Hintergrund entfernen
 diff --git a/frontend/data/NEUERUNGEN.txt b/frontend/data/NEUERUNGEN.txt
 new file mode 100644
-index 0000000..ee77519
+index 0000000..2dec725
 --- /dev/null
 +++ b/frontend/data/NEUERUNGEN.txt
-@@ -0,0 +1,52 @@
+@@ -0,0 +1,62 @@
++# Version 0.0.4 – Webcam-Formen, besseres Mikrofon und Sicherungen
++
++Neu:
++
++- Filter „Form“: Webcam als Kreis, Sechseck, Raute, schräg oder mit runden Ecken, mit leuchtendem Rand
++- „Mikrofon automatisch einstellen“ im Menü „Werkzeuge“: 20 Sekunden messen, vorher und nachher anhören, fertig
++- Filter „Schrei-Schutz“: Du legst fest, wie laut du höchstens sein darfst
++- „Sicherung erstellen“ und „Sicherung laden“ im Menü „Datei“, dazu automatisch eine Sicherung vor jedem Update
++- Suche für Einstellungen, Menüs und Filter: Lupe oben oder Strg + Umschalt + F
++
 +# Version 0.0.3 – Kamera-Einstellungen und ruhigerer Hintergrundfilter
 +
 +Neu:
@@ -4829,6 +4848,89 @@ index 0000000..ee77519
 +- „Aufnahmen remuxen“ heißt jetzt „Aufnahme umwandeln“
 +- „Twitch-Zahlen verbinden“ heißt jetzt „Twitch Log verbinden“
 +- Neuer Autoren-Text im Fenster „Über“
+diff --git a/frontend/data/SUCHWORTE.txt b/frontend/data/SUCHWORTE.txt
+new file mode 100644
+index 0000000..8b9c68c
+--- /dev/null
++++ b/frontend/data/SUCHWORTE.txt
+@@ -0,0 +1,77 @@
++# Andere Wörter für die Suche. Aufbau: art:name = Wörter
++# art ist einstellung, menue oder filter
++
++menue:studioMic = mikro mikrofon leise laut lautstärke stimme rauschen übersteuert headset einstellen automatisch ton sprache mic microphone quiet loud
++menue:studioBest = ruckelt ruckeln laggt lag hängt fps bitrate qualität pixelig unscharf encoder leistung optimal beste auflösung stream schlecht overload überlastet
++menue:studioStinger = übergang szenenwechsel animation video transition
++menue:studioTwitch = chat feed zuschauer verbinden konto docks statistik
++menue:studioTwitchLog = bericht follower anmelden konto
++menue:studioReports = statistik auswertung ausfälle verlust protokoll nach dem stream
++menue:studioCamera = discord zoom webcam teams kamera zeigen
++menue:studioBackupCreate = backup speichern sichern export neuer pc umziehen kopie
++menue:studioBackupLoad = backup wiederherstellen zurückholen import laden alles weg verloren neuer pc
++menue:studioPriority = ruckelt ruckeln laggt gpu spiel vorrang priorität auslastung überlastet
++menue:studioSaver = cpu sparen leistung vorschau auslastung
++menue:actionRemux = mkv mp4 konvertieren video schneiden premiere
++menue:actionShow_Recordings = video videos ordner wo gespeichert aufnahme
++menue:actionShowMissingFiles = bild weg rot fehlt datei verschoben
++menue:actionFitToScreen = größe vollbild schwarzer rand anpassen
++menue:actionLockPreview = verschieben sperren festmachen aus versehen
++menue:resetDocks = fenster weg verschoben layout anordnung zurücksetzen
++menue:resetUI = fenster weg verschoben layout anordnung zurücksetzen
++menue:actionCheckForUpdates = neue version aktualisieren
++menue:actionAdvAudioProperties = verzögerung asynchron ton versatz spur monitoring mithören kopfhörer
++
++einstellung:simpleOutputVBitrateLabel = qualität pixelig unscharf verpixelt kbps upload internet matschig
++einstellung:simpleOutputABitrateLabel = tonqualität ton klang
++einstellung:simpleOutStrEncoderLabel = encoder nvenc x264 grafikkarte cpu
++einstellung:simpleOutPresetLabel = preset encoder ruckelt voreinstellung nvenc
++einstellung:advOutEncLabel = encoder nvenc x264 grafikkarte cpu bitrate qualität
++einstellung:advOutEncoderProps = encoder bitrate preset qualität pixelig nvenc keyframe
++einstellung:label_18 = ordner speicherort speichern video wo
++einstellung:label_32 = ordner speicherort speichern video wo
++einstellung:label_26 = qualität video aufnehmen
++einstellung:simpleOutRecFormatLabel = mp4 mkv format
++einstellung:label_43 = mp4 mkv format
++einstellung:simpleReplayBuf = letzte sekunden clip highlight
++einstellung:advReplayBuf = letzte sekunden clip highlight
++einstellung:outputResLabel = auflösung 720p 1080p 936p pixelig unscharf ruckelt größe
++einstellung:label_8 = auflösung canvas 1080p größe
++einstellung:label_11 = scharf unscharf bicubic lanczos
++einstellung:streamKeyLabel = stream key schlüssel live twitch
++einstellung:serviceLabel = twitch youtube kick live
++einstellung:label_4 = mikro mikrofon headset stimme hört mich nicht kein ton gerät auswählen mic
++einstellung:label_2 = spielton sound spiel kein ton lautsprecher musik gerät
++einstellung:monitoringDeviceLabel = mithören kopfhörer hören selbst doppelt echo
++einstellung:disableAudioDucking = spiel wird leiser discord ton leise
++einstellung:label_45 = design farbe dunkel hell aussehen theme
++einstellung:appearanceSettingLabelFontScale = schrift größer kleiner text lesen
++einstellung:label = deutsch englisch language
++einstellung:dynBitrate = internet schlecht verbindung verliert bilder frames dropped ruckelt
++einstellung:reconnectEnable = verbindung getrennt internet abbruch wieder verbinden
++einstellung:streamDelayEnable = verzögerung delay stream sniper ghosting
++einstellung:processPriorityLabel = ruckelt cpu priorität leistung
++einstellung:warnBeforeStreamStart = nachfragen aus versehen live warnung
++einstellung:warnBeforeStreamStop = nachfragen aus versehen beenden warnung
++einstellung:recordWhenStreaming = vod aufnehmen gleichzeitig automatisch
++einstellung:hideOBSFromCapture = fenster verstecken bildschirm unsichtbar
++einstellung:systemTrayEnabled = tray minimieren hintergrund
++einstellung:enableAutoUpdates = aktualisieren neue version
++einstellung:browserHWAccel = overlay alerts schwarz ruckelt browser
++
++filter:studio_camera = webcam kamera kamerabild dunkel hell farbe licht zoom spiegeln haut schärfe rauschen bild körnig warm kalt
++filter:studio_shape = webcam form kreis rund sechseck rand rahmen neon ecken schräg
++filter:studio_scream = schreien brüllen zu laut übersteuert limiter mikro ohren leiser
++filter:background_removal = hintergrund greenscreen ohne green screen webcam ki freistellen unscharf
++filter:noise_suppress_filter_v2 = rauschen tastatur lüfter brummen mikro geräusche
++filter:gain_filter = mikro zu leise lauter verstärken
++filter:compressor_filter = gleichmäßig leise laut stimme mikro schwankt
++filter:noise_gate_filter = tastatur stille mikro geräusche hintergrund
++filter:expander_filter = tastatur stille mikro geräusche
++filter:limiter_filter = zu laut übersteuert mikro
++filter:color_filter_v2 = farbe helligkeit kontrast sättigung dunkel
++filter:chroma_key_filter_v2 = greenscreen green screen grün hintergrund entfernen
++filter:crop_filter = zuschneiden abschneiden rand
++filter:scroll_filter = laufschrift text bewegen lauftext
++filter:sharpness_filter_v2 = unscharf schärfe
++filter:async_delay_filter = asynchron versatz verzögerung webcam lippen
 diff --git a/frontend/data/license/Inter-OFL.txt b/frontend/data/license/Inter-OFL.txt
 new file mode 100644
 index 0000000..9b2ca37
@@ -4928,7 +5030,7 @@ index 0000000..9b2ca37
 +FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 +OTHER DEALINGS IN THE FONT SOFTWARE.
 diff --git a/frontend/data/locale/de-DE.ini b/frontend/data/locale/de-DE.ini
-index 537bf86..6587a32 100644
+index 537bf86..b80a4c0 100644
 --- a/frontend/data/locale/de-DE.ini
 +++ b/frontend/data/locale/de-DE.ini
 @@ -65,7 +65,7 @@ Copy="Kopieren"
@@ -5234,7 +5336,7 @@ index 537bf86..6587a32 100644
  PluginManager.Section.Missing.Title="Fehlend"
  PluginManager.Section.Missing.Description="Diese Plugins wurden zuvor installiert, können aber nicht mehr gefunden werden."
  PluginManager.Button.Enable="Plugin \"%1\" aktivieren"
-@@ -1358,3 +1358,137 @@ EncoderMissing.NVENC.Reason.DriverOutdated="Veraltete Grafiktreiber"
+@@ -1358,3 +1358,210 @@ EncoderMissing.NVENC.Reason.DriverOutdated="Veraltete Grafiktreiber"
  EncoderMissing.NVENC.Reason.NoSupportedDevices="Keine NVIDIA-Geräte mit NVENC-Unterstützung gefunden"
  EncoderMissing.NVENC.Reason.SessionLimitExceeded="Kodierer-Sitzungslimit überschritten"
  EncoderMissing.NVENC.Reason.AV1Unsupported="Die AV1-Kodierung wird von keiner installierten NVIDIA-Grafikkarte unterstützt"
@@ -5372,8 +5474,81 @@ index 537bf86..6587a32 100644
 +StudioPriority.Text="Dein Stream kommt dann vor dem Spiel an die Reihe und ruckelt weniger. Das Spiel kann dadurch ein paar FPS verlieren.\n\nWindows erlaubt das nur Programmen mit Administratorrechten. Deshalb fragt Windows ab jetzt bei jedem Start nach deiner Zustimmung.\n\nEinschalten und neu starten?"
 +StudioPriority.Off="Der Vorrang ist ab dem nächsten Start aus."
 +StudioPriority.Later="Der Vorrang gilt ab dem nächsten Start."
++MicSetup.Menu="Mikrofon automatisch einstellen"
++MicSetup.Title="Mikrofon automatisch einstellen"
++MicSetup.Microphone="Mikrofon:"
++MicSetup.Intro="In 20 Sekunden ist dein Mikrofon passend eingestellt. Setz dich so hin wie beim Streamen und mach Musik und Spiel leise.\n\nDu bist erst 5 Sekunden still, redest dann 10 Sekunden und wirst zum Schluss kurz laut. Geändert wird erst etwas, wenn du auf „Übernehmen“ klickst."
++MicSetup.Start="Los geht’s"
++MicSetup.Discard="Verwerfen"
++MicSetup.Quiet="1 von 3: Sei jetzt bitte ganz still …"
++MicSetup.Talk="2 von 3: Rede jetzt ganz normal, zum Beispiel:"
++MicSetup.Sentence="„Hallo zusammen und willkommen im Stream! Schön, dass ihr da seid. Wir legen gleich los, holt euch noch schnell etwas zu trinken. Wie war euer Tag, und was habt ihr heute gespielt?“"
++MicSetup.Loud="3 von 3: Werde jetzt laut, wie wenn beim Zocken etwas Krasses passiert!"
++MicSetup.Done="Fertig. So stelle ich dein Mikrofon ein:"
++MicSetup.Room.Silent="Dein Zimmer ist schön leise, eine Rauschunterdrückung brauchst du nicht."
++MicSetup.Room.Some="Etwas Rauschen ist zu hören, das wird entfernt."
++MicSetup.Room.Noisy="In deinem Zimmer ist es recht laut, das Rauschen wird entfernt."
++MicSetup.Voice.Quiet="Deine Stimme ist zu leise und wird um %1 dB lauter gemacht."
++MicSetup.Voice.Loud="Deine Stimme ist zu laut und wird um %1 dB leiser gemacht."
++MicSetup.Voice.Good="Die Lautstärke deiner Stimme passt schon."
++MicSetup.Even="Leises und lautes Reden wird aneinander angeglichen."
++MicSetup.Scream="Der Schrei-Schutz fängt alles ab, was zu laut wird."
++MicSetup.Clipped="<b>Achtung:</b> Dein Mikrofon übersteuert schon in Windows. Stell es dort leiser und miss dann noch einmal, sonst kratzt es weiter."
++MicSetup.TooQuiet="<b>Achtung:</b> Dein Mikrofon ist sehr leise. Stell es in Windows lauter oder geh näher heran und miss dann noch einmal."
++MicSetup.Listen="Hör dir den Unterschied am besten mit Kopfhörern an. Du hörst dich erst normal und dann laut."
++MicSetup.Before="Vorher anhören"
++MicSetup.After="Nachher anhören"
++MicSetup.Stop="Stopp"
++MicSetup.DisableOthers="Meine bisherigen Mikrofon-Filter ausschalten (empfohlen, gelöscht wird nichts)"
++MicSetup.Applied="„%1“ ist eingestellt.\n\nDie neuen Filter findest du im Audiomixer: Klick auf den kleinen Pfeil neben dem Mikrofon und dann auf „Filter“. Dort kannst du sie ändern oder ausschalten."
++MicSetup.Muted="Achtung: Das Mikrofon ist im Audiomixer gerade stummgeschaltet."
++MicSetup.Active="Beende zuerst Stream und Aufnahme. Beim Messen werden deine Filter kurz ausgeschaltet, das würden alle hören."
++MicSetup.None="Es wurde kein Mikrofon gefunden. Wähle es zuerst unter Einstellungen > Audio aus."
++MicSetup.NoSound="Von diesem Mikrofon kommt kein Ton. Ist es eingesteckt und unter Einstellungen > Audio das richtige ausgewählt?"
++MicSetup.NotHeard="Ich habe dich kaum gehört. Geh näher ans Mikrofon oder stell es in Windows lauter und versuch es noch einmal."
++MicSetup.Filter.Noise="Automatik: Rauschen"
++MicSetup.Filter.Gain="Automatik: Lautstärke"
++MicSetup.Filter.Even="Automatik: Gleichmäßig"
++MicSetup.Filter.Scream="Automatik: Schrei-Schutz"
++StudioBackup.Title="Sicherung"
++StudioBackup.Create.Menu="Sicherung erstellen"
++StudioBackup.Load.Menu="Sicherung laden"
++StudioBackup.Create.Title="Sicherung erstellen"
++StudioBackup.Load.Title="Sicherung laden"
++StudioBackup.Create.Text="Gesichert werden deine Szenen, Quellen, Filter, Profile und Einstellungen in einer einzigen Datei.\n\nNicht dabei sind dein Stream-Schlüssel und deine Twitch-Anmeldung. Gib die Datei trotzdem nicht weiter: Die Links deiner Browser-Quellen, zum Beispiel von Alerts, stehen darin."
++StudioBackup.Create.Media="Auch meine Bilder, Videos und Sounds mitsichern"
++StudioBackup.Create.Save="Speichern unter …"
++StudioBackup.Saving="Sicherung wird erstellt …"
++StudioBackup.Loading="Sicherung wird vorbereitet …"
++StudioBackup.Saved="Die Sicherung ist fertig:\n%1"
++StudioBackup.Skipped="Diese Dateien passten nicht hinein oder waren nicht lesbar:"
++StudioBackup.Failed="Das hat nicht geklappt: %1"
++StudioBackup.Active="Beende zuerst Stream, Aufnahme und Replay-Puffer."
++StudioBackup.Load.Text="Diese Sicherungen hat das Programm selbst angelegt, vor jedem Update und vor jedem Laden. Deine eigene findest du mit „Andere Datei“."
++StudioBackup.Load.None="Noch keine automatischen Sicherungen"
++StudioBackup.Load.Other="Andere Datei …"
++StudioBackup.Load.Button="Laden"
++StudioBackup.Load.Confirm="Sicherung vom %1 (Version %2) laden?\n\nSzenen und Profile mit gleichem Namen werden ersetzt, andere bleiben. Dein jetziger Stand wird vorher gesichert. Danach startet das Programm neu.\n\nLade nur Sicherungen, die du selbst erstellt hast."
++StudioBackup.Unreadable="Das ist keine Sicherung von STREAMCORE STUDIO, oder die Datei wurde verändert."
++StudioBackup.TooNew="Diese Sicherung stammt aus einer neueren Version. Aktualisiere zuerst das Programm."
++StudioBackup.Damaged="Die Datei ist beschädigt."
++StudioBackup.CannotWrite="Es konnte nicht gespeichert werden. Ist die Festplatte voll?"
++StudioBackup.Reason.Update="vor dem Update, Version %1"
++StudioBackup.Reason.Load="vor dem Laden"
++StudioSearch.Title="Suche"
++StudioSearch.Menu="Suchen"
++StudioSearch.Tooltip="Einstellungen, Menüs und Filter suchen (Strg + Umschalt + F)"
++StudioSearch.Placeholder="Was suchst du? Zum Beispiel „Bitrate“ oder „Mikro zu leise“"
++StudioSearch.Hint="Die Suche zeigt dir nur, wo etwas ist. Sie ändert nichts."
++StudioSearch.Choose="Klick auf einen Eintrag, dann öffnet sich die richtige Stelle."
++StudioSearch.Nothing="Dazu habe ich nichts gefunden. Versuch es mit einem anderen Wort."
++StudioSearch.Settings="Einstellungen"
++StudioSearch.Menu.Path="Menü"
++StudioSearch.AudioFilter="Filter für Ton"
++StudioSearch.VideoFilter="Filter für Bild"
++StudioSearch.ChooseSource="So bekommst du den Filter „%1“:\n\n1. Klick links deine Quelle an, zum Beispiel deine Webcam.\n2. Klick unter der Vorschau auf „Filter“.\n3. Klick auf das Plus und wähle „%1“."
 diff --git a/frontend/data/locale/en-US.ini b/frontend/data/locale/en-US.ini
-index 3046ec3..55f0536 100644
+index 3046ec3..2facd47 100644
 --- a/frontend/data/locale/en-US.ini
 +++ b/frontend/data/locale/en-US.ini
 @@ -77,7 +77,7 @@ Copy="Copy"
@@ -5678,7 +5853,7 @@ index 3046ec3..55f0536 100644
  PluginManager.Section.Missing.Title="Missing"
  PluginManager.Section.Missing.Description="These plugins were previously installed but can no longer be found."
  PluginManager.Button.Enable="Enable %1 plugin"
-@@ -1727,3 +1727,137 @@ EncoderMissing.NVENC.Reason.DriverOutdated="Outdated driver"
+@@ -1727,3 +1727,210 @@ EncoderMissing.NVENC.Reason.DriverOutdated="Outdated driver"
  EncoderMissing.NVENC.Reason.NoSupportedDevices="No NVIDIA devices with NVENC support found"
  EncoderMissing.NVENC.Reason.SessionLimitExceeded="Encoder session limit exceeded"
  EncoderMissing.NVENC.Reason.AV1Unsupported="AV1 encoding is not supported by any of the system's NVIDIA GPUs"
@@ -5816,6 +5991,79 @@ index 3046ec3..55f0536 100644
 +StudioPriority.Text="Your stream then goes before the game and stutters less. The game may lose a few FPS.\n\nWindows only allows this for programs that run as administrator, so it will ask for your permission at every start.\n\nSwitch it on and restart?"
 +StudioPriority.Off="The priority is off from the next start on."
 +StudioPriority.Later="The priority applies from the next start on."
++MicSetup.Menu="Set Up Microphone Automatically"
++MicSetup.Title="Set Up Microphone Automatically"
++MicSetup.Microphone="Microphone:"
++MicSetup.Intro="Your microphone will be set up in 20 seconds. Sit as you do while streaming and turn down music and game.\n\nFirst stay quiet for 5 seconds, then talk for 10 seconds and finally get loud for a moment. Nothing is changed until you click “Apply”."
++MicSetup.Start="Start"
++MicSetup.Discard="Discard"
++MicSetup.Quiet="1 of 3: Please be quiet now …"
++MicSetup.Talk="2 of 3: Now talk normally, for example:"
++MicSetup.Sentence="“Hello everyone and welcome to the stream! Great that you are here. We are about to start, so grab something to drink. How was your day, and what did you play today?”"
++MicSetup.Loud="3 of 3: Now get loud, like when something crazy happens in a game!"
++MicSetup.Done="Done. This is how your microphone will be set up:"
++MicSetup.Room.Silent="Your room is nice and quiet, noise suppression is not needed."
++MicSetup.Room.Some="Some noise can be heard and will be removed."
++MicSetup.Room.Noisy="Your room is rather loud, the noise will be removed."
++MicSetup.Voice.Quiet="Your voice is too quiet and will be made %1 dB louder."
++MicSetup.Voice.Loud="Your voice is too loud and will be made %1 dB quieter."
++MicSetup.Voice.Good="The volume of your voice is already fine."
++MicSetup.Even="Quiet and loud talking will be evened out."
++MicSetup.Scream="The scream guard catches everything that gets too loud."
++MicSetup.Clipped="<b>Attention:</b> Your microphone is already too loud in Windows. Turn it down there and measure again, otherwise it will keep crackling."
++MicSetup.TooQuiet="<b>Attention:</b> Your microphone is very quiet. Turn it up in Windows or move closer, then measure again."
++MicSetup.Listen="Listen to the difference, best with headphones. You will hear yourself talking normally and then loudly."
++MicSetup.Before="Listen Before"
++MicSetup.After="Listen After"
++MicSetup.Stop="Stop"
++MicSetup.DisableOthers="Turn off my existing microphone filters (recommended, nothing is deleted)"
++MicSetup.Applied="“%1” is set up.\n\nYou can find the new filters in the audio mixer: click the small arrow next to the microphone and then “Filters”. There you can change them or turn them off."
++MicSetup.Muted="Attention: The microphone is currently muted in the audio mixer."
++MicSetup.Active="Stop streaming and recording first. Your filters are turned off for a moment while measuring, everyone would hear that."
++MicSetup.None="No microphone was found. Choose it under Settings > Audio first."
++MicSetup.NoSound="There is no sound from this microphone. Is it plugged in, and is the right one chosen under Settings > Audio?"
++MicSetup.NotHeard="I could hardly hear you. Move closer to the microphone or turn it up in Windows and try again."
++MicSetup.Filter.Noise="Automatic: Noise"
++MicSetup.Filter.Gain="Automatic: Volume"
++MicSetup.Filter.Even="Automatic: Even"
++MicSetup.Filter.Scream="Automatic: Scream Guard"
++StudioBackup.Title="Backup"
++StudioBackup.Create.Menu="Create Backup"
++StudioBackup.Load.Menu="Load Backup"
++StudioBackup.Create.Title="Create Backup"
++StudioBackup.Load.Title="Load Backup"
++StudioBackup.Create.Text="Your scenes, sources, filters, profiles and settings are saved in a single file.\n\nYour stream key and your Twitch login are not included. Still, do not share the file: it contains the links of your browser sources, for example of alerts."
++StudioBackup.Create.Media="Also save my pictures, videos and sounds"
++StudioBackup.Create.Save="Save As …"
++StudioBackup.Saving="Creating backup …"
++StudioBackup.Loading="Preparing backup …"
++StudioBackup.Saved="The backup is ready:\n%1"
++StudioBackup.Skipped="These files did not fit or could not be read:"
++StudioBackup.Failed="That did not work: %1"
++StudioBackup.Active="Stop streaming, recording and replay buffer first."
++StudioBackup.Load.Text="The program made these backups by itself, before every update and before every loading. Use “Other File” to find your own."
++StudioBackup.Load.None="No automatic backups yet"
++StudioBackup.Load.Other="Other File …"
++StudioBackup.Load.Button="Load"
++StudioBackup.Load.Confirm="Load the backup from %1 (version %2)?\n\nScenes and profiles with the same name are replaced, others stay. Your current state is saved first. Then the program restarts.\n\nOnly load backups that you made yourself."
++StudioBackup.Unreadable="This is not a backup of STREAMCORE STUDIO, or the file was changed."
++StudioBackup.TooNew="This backup comes from a newer version. Update the program first."
++StudioBackup.Damaged="The file is damaged."
++StudioBackup.CannotWrite="It could not be saved. Is the disk full?"
++StudioBackup.Reason.Update="before the update, version %1"
++StudioBackup.Reason.Load="before loading"
++StudioSearch.Title="Search"
++StudioSearch.Menu="Search"
++StudioSearch.Tooltip="Search settings, menus and filters (Ctrl + Shift + F)"
++StudioSearch.Placeholder="What are you looking for? For example “bitrate”"
++StudioSearch.Hint="The search only shows you where something is. It changes nothing."
++StudioSearch.Choose="Click an entry to open the right place."
++StudioSearch.Nothing="Nothing found. Try another word."
++StudioSearch.Settings="Settings"
++StudioSearch.Menu.Path="Menu"
++StudioSearch.AudioFilter="Audio filter"
++StudioSearch.VideoFilter="Video filter"
++StudioSearch.ChooseSource="How to get the filter “%1”:\n\n1. Click your source on the left, for example your webcam.\n2. Click “Filters” below the preview.\n3. Click the plus and choose “%1”."
 diff --git a/frontend/data/studio-camera.cmd b/frontend/data/studio-camera.cmd
 new file mode 100644
 index 0000000..353349b
@@ -6109,10 +6357,10 @@ index 0000000..5f70137
 +<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#E6E9F5" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.500h3.500L12 5.500v13L7.500 14.500H4z M15.500 9a4.500 4.500 0 0 1 0 6 M18.500 6.500a8.500 8.500 0 0 1 0 11"/></svg>
 diff --git a/frontend/data/themes/Yami_Neon.ovt b/frontend/data/themes/Yami_Neon.ovt
 new file mode 100644
-index 0000000..c21b916
+index 0000000..5b56e66
 --- /dev/null
 +++ b/frontend/data/themes/Yami_Neon.ovt
-@@ -0,0 +1,650 @@
+@@ -0,0 +1,663 @@
 +/* STREAMCORE STUDIO - Neon
 + * Variant of Yami (OBS Studio, GPLv2). Dark blue-black surfaces, cyan for
 + * selection and focus, magenta only for "on air" states. */
@@ -6553,6 +6801,19 @@ index 0000000..c21b916
 +    background: #42121F;
 +    border-color: var(--red2);
 +    color: var(--text_light);
++}
++
++#studioSearch {
++    background: transparent;
++    border: 1px solid var(--border_color);
++    border-radius: 12px;
++    padding: 5px 9px;
++}
++
++#studioSearch:hover,
++#studioSearch:focus {
++    border-color: var(--cyan);
++    background: #0E2C3A;
 +}
 +
 +#studioLive,
@@ -7581,6 +7842,717 @@ index 0000000..d97e7a2
 +	explicit BestSettings(QWidget *parent);
 +	~BestSettings() override;
 +};
+diff --git a/frontend/dialogs/MicSetup.cpp b/frontend/dialogs/MicSetup.cpp
+new file mode 100644
+index 0000000..2ae8d2e
+--- /dev/null
++++ b/frontend/dialogs/MicSetup.cpp
+@@ -0,0 +1,618 @@
++#include "MicSetup.hpp"
++
++#include <widgets/OBSBasic.hpp>
++
++#include <qt-wrappers.hpp>
++#include <util/platform.h>
++
++#include <QCheckBox>
++#include <QComboBox>
++#include <QHBoxLayout>
++#include <QLabel>
++#include <QMessageBox>
++#include <QProgressBar>
++#include <QPushButton>
++#include <QVBoxLayout>
++
++#include <algorithm>
++#include <cmath>
++#include <cstring>
++
++#include "moc_MicSetup.cpp"
++
++namespace {
++constexpr double kQuietSeconds = 5.0;
++constexpr double kTalkSeconds = 10.0;
++constexpr double kLoudSeconds = 4.0;
++/* Chair and mouse can still be heard right after the click */
++constexpr double kQuietIgnored = 1.2;
++
++constexpr double kBlockSeconds = 0.05;
++/* A voice at this average is clearly in front of game and music */
++constexpr double kVoiceTarget = -20.0;
++constexpr double kMaxGain = 30.0;
++/* Quieter noise cannot be heard behind a voice */
++constexpr double kSilentRoom = -62.0;
++constexpr double kScreamLimit = -6.0;
++
++/* Marks the filters of this dialog, so that they are changed and not added again the next time */
++constexpr char kMark[] = "studio_auto";
++constexpr char kPlayer[] = "studio_voice_player";
++
++struct Block {
++	double loudness;
++	float peak;
++};
++
++double toDb(double value)
++{
++	return value > 0.000001 ? 20.0 * std::log10(value) : -120.0;
++}
++
++std::vector<Block> blocksOf(const std::vector<float> &samples, size_t rate, double skip)
++{
++	std::vector<Block> blocks;
++	const size_t length = size_t(rate * kBlockSeconds);
++	for (size_t at = size_t(rate * skip); length && at + length <= samples.size(); at += length) {
++		double sum = 0.0;
++		float peak = 0.0f;
++		for (size_t i = at; i < at + length; i++) {
++			sum += double(samples[i]) * samples[i];
++			peak = std::max(peak, std::fabs(samples[i]));
++		}
++		blocks.push_back({toDb(std::sqrt(sum / length)), peak});
++	}
++	return blocks;
++}
++
++double loudnessAt(std::vector<Block> blocks, double share)
++{
++	if (blocks.empty()) {
++		return -120.0;
++	}
++	std::sort(blocks.begin(), blocks.end(), [](const Block &a, const Block &b) { return a.loudness < b.loudness; });
++	return blocks[std::min(blocks.size() - 1, size_t(blocks.size() * share))].loudness;
++}
++
++/* Plays the recording through real filters, only for the user */
++void registerPlayer()
++{
++	static bool registered = false;
++	if (registered) {
++		return;
++	}
++	registered = true;
++	static obs_source_info info = {};
++	info.id = kPlayer;
++	info.type = OBS_SOURCE_TYPE_INPUT;
++	info.output_flags = OBS_SOURCE_AUDIO | OBS_SOURCE_CAP_DISABLED;
++	info.get_name = [](void *) -> const char * { return kPlayer; };
++	info.create = [](obs_data_t *, obs_source_t *source) -> void * { return source; };
++	info.destroy = [](void *) {};
++	obs_register_source(&info);
++}
++
++bool isOwn(obs_source_t *filter)
++{
++	OBSDataAutoRelease settings = obs_source_get_settings(filter);
++	return obs_data_get_bool(settings, kMark);
++}
++
++std::vector<OBSSource> filtersOf(obs_source_t *source)
++{
++	std::vector<OBSSource> filters;
++	obs_source_enum_filters(
++		source,
++		[](obs_source_t *, obs_source_t *filter, void *param) {
++			static_cast<std::vector<OBSSource> *>(param)->emplace_back(filter);
++		},
++		&filters);
++	return filters;
++}
++} // namespace
++
++std::vector<OBSSource> MicSetup::findMicrophones()
++{
++	struct Found {
++		std::vector<OBSSource> microphones;
++		std::vector<OBSSource> others;
++	} found;
++
++	obs_enum_sources(
++		[](void *param, obs_source_t *source) {
++			Found *found = static_cast<Found *>(param);
++			if (!(obs_source_get_output_flags(source) & OBS_SOURCE_AUDIO)) {
++				return true;
++			}
++			const bool input = strstr(obs_source_get_unversioned_id(source), "input_capture") != nullptr;
++			(input ? found->microphones : found->others).emplace_back(source);
++			return true;
++		},
++		&found);
++
++	/* The one in use comes first */
++	std::stable_partition(found.microphones.begin(), found.microphones.end(), [](const OBSSource &source) {
++		return obs_source_active(source) && !obs_source_muted(source);
++	});
++	return found.microphones.empty() ? found.others : found.microphones;
++}
++
++MicSetup::MicSetup(QWidget *parent) : QDialog(parent)
++{
++	setWindowTitle(QTStr("MicSetup.Title"));
++	setWindowFlag(Qt::WindowContextHelpButtonHint, false);
++	setMinimumWidth(600);
++
++	QVBoxLayout *layout = new QVBoxLayout(this);
++	layout->setSpacing(12);
++
++	microphones = new QComboBox(this);
++	for (const OBSSource &source : findMicrophones()) {
++		microphones->addItem(QT_UTF8(obs_source_get_name(source)), QT_UTF8(obs_source_get_uuid(source)));
++	}
++	QHBoxLayout *choice = new QHBoxLayout();
++	choice->addWidget(new QLabel(QTStr("MicSetup.Microphone"), this));
++	choice->addWidget(microphones, 1);
++	layout->addLayout(choice);
++
++	text = new QLabel(QTStr("MicSetup.Intro"), this);
++	text->setWordWrap(true);
++	layout->addWidget(text);
++
++	sentence = new QLabel(QTStr("MicSetup.Sentence"), this);
++	sentence->setWordWrap(true);
++	QFont font = sentence->font();
++	font.setPointSizeF(font.pointSizeF() * 1.25);
++	sentence->setFont(font);
++	sentence->setVisible(false);
++	layout->addWidget(sentence);
++
++	level = new QProgressBar(this);
++	level->setRange(0, 60);
++	level->setTextVisible(false);
++	level->setVisible(false);
++	layout->addWidget(level);
++
++	progress = new QProgressBar(this);
++	progress->setRange(0, 1000);
++	progress->setTextVisible(false);
++	progress->setVisible(false);
++	layout->addWidget(progress);
++
++	result = new QLabel(this);
++	result->setWordWrap(true);
++	result->setVisible(false);
++	layout->addWidget(result);
++
++	disableOthers = new QCheckBox(QTStr("MicSetup.DisableOthers"), this);
++	disableOthers->setChecked(true);
++	disableOthers->setVisible(false);
++	layout->addWidget(disableOthers);
++	layout->addStretch();
++
++	QHBoxLayout *buttons = new QHBoxLayout();
++	beforeButton = new QPushButton(this);
++	afterButton = new QPushButton(this);
++	startButton = new QPushButton(QTStr("MicSetup.Start"), this);
++	applyButton = new QPushButton(QTStr("BestSettings.Apply"), this);
++	QPushButton *closeButton = new QPushButton(QTStr("MicSetup.Discard"), this);
++	buttons->addWidget(beforeButton);
++	buttons->addWidget(afterButton);
++	buttons->addStretch();
++	buttons->addWidget(startButton);
++	buttons->addWidget(applyButton);
++	buttons->addWidget(closeButton);
++	layout->addLayout(buttons);
++	beforeButton->setVisible(false);
++	afterButton->setVisible(false);
++	applyButton->setVisible(false);
++	stopPlaying();
++
++	connect(startButton, &QPushButton::clicked, this, &MicSetup::start);
++	connect(applyButton, &QPushButton::clicked, this, &MicSetup::apply);
++	connect(closeButton, &QPushButton::clicked, this, &QDialog::reject);
++	connect(beforeButton, &QPushButton::clicked, this, [this]() { play(false); });
++	connect(afterButton, &QPushButton::clicked, this, [this]() { play(true); });
++	connect(&timer, &QTimer::timeout, this, &MicSetup::tick);
++	playTimer.setTimerType(Qt::PreciseTimer);
++	connect(&playTimer, &QTimer::timeout, this, &MicSetup::sendClip);
++
++	if (!microphones->count()) {
++		text->setText(QTStr("MicSetup.None"));
++		startButton->setEnabled(false);
++	}
++	startButton->setDefault(true);
++	startButton->setFocus();
++}
++
++MicSetup::~MicSetup()
++{
++	stopMeasuring();
++	stopPlaying();
++}
++
++void MicSetup::captured(void *param, obs_source_t *, const audio_data *audio, bool)
++{
++	MicSetup *self = static_cast<MicSetup *>(param);
++	const size_t channels = audio_output_get_channels(obs_get_audio());
++
++	std::lock_guard<std::mutex> lock(self->mutex);
++	if (self->recording < 0) {
++		return;
++	}
++	std::vector<float> &target = self->samples[self->recording];
++	/* Never more than a minute, even if the window hangs */
++	if (target.size() > self->rate * 60) {
++		return;
++	}
++	for (uint32_t i = 0; i < audio->frames; i++) {
++		float sum = 0.0f;
++		int count = 0;
++		for (size_t c = 0; c < channels; c++) {
++			if (audio->data[c]) {
++				sum += reinterpret_cast<const float *>(audio->data[c])[i];
++				count++;
++			}
++		}
++		const float value = count && std::isfinite(sum) ? sum / count : 0.0f;
++		target.push_back(value);
++		self->peak = std::max(self->peak, std::fabs(value));
++	}
++}
++
++void MicSetup::start()
++{
++	if (OBSBasic::Get()->Active()) {
++		OBSMessageBox::information(this, windowTitle(), QTStr("MicSetup.Active"));
++		return;
++	}
++	stopPlaying();
++
++	OBSSourceAutoRelease found = obs_get_source_by_uuid(QT_TO_UTF8(microphones->currentData().toString()));
++	if (!found) {
++		fail("MicSetup.NoSound");
++		return;
++	}
++	microphone = found.Get();
++	rate = audio_output_get_sample_rate(obs_get_audio());
++
++	/* The microphone itself is measured, not what the filters make of it */
++	for (const OBSSource &filter : filtersOf(microphone)) {
++		if (obs_source_enabled(filter)) {
++			obs_source_set_enabled(filter, false);
++			paused.push_back(filter);
++		}
++	}
++
++	{
++		std::lock_guard<std::mutex> lock(mutex);
++		for (std::vector<float> &part : samples) {
++			part.clear();
++		}
++		recording = -1;
++	}
++	obs_source_add_audio_capture_callback(microphone, captured, this);
++
++	microphones->setEnabled(false);
++	startButton->setVisible(false);
++	for (QWidget *widget : std::initializer_list<QWidget *>{beforeButton, afterButton, applyButton, result,
++								disableOthers}) {
++		widget->setVisible(false);
++	}
++	level->setVisible(true);
++	progress->setVisible(true);
++	next(Step::Quiet);
++	timer.start(50);
++}
++
++void MicSetup::next(Step to)
++{
++	step = to;
++	stepStart = os_gettime_ns();
++	std::lock_guard<std::mutex> lock(mutex);
++	switch (to) {
++	case Step::Quiet:
++		recording = 0;
++		text->setText(QTStr("MicSetup.Quiet"));
++		break;
++	case Step::Talk:
++		recording = 1;
++		text->setText(QTStr("MicSetup.Talk"));
++		break;
++	case Step::Loud:
++		recording = 2;
++		text->setText(QTStr("MicSetup.Loud"));
++		break;
++	default:
++		recording = -1;
++	}
++	sentence->setVisible(to == Step::Talk);
++	adjustSize();
++}
++
++void MicSetup::tick()
++{
++	const double seconds = double(os_gettime_ns() - stepStart) / 1000000000.0;
++	const double length = step == Step::Quiet ? kQuietSeconds : step == Step::Talk ? kTalkSeconds : kLoudSeconds;
++	progress->setValue(int(std::min(1.0, seconds / length) * 1000.0));
++
++	bool nothing;
++	{
++		std::lock_guard<std::mutex> lock(mutex);
++		level->setValue(std::clamp(int(60.0 + toDb(peak)), 0, 60));
++		peak = 0.0f;
++		nothing = samples[0].empty();
++	}
++
++	if (step == Step::Quiet && seconds > 3.0 && nothing) {
++		stopMeasuring();
++		fail("MicSetup.NoSound");
++		return;
++	}
++	if (seconds < length) {
++		return;
++	}
++	if (step == Step::Quiet) {
++		next(Step::Talk);
++	} else if (step == Step::Talk) {
++		next(Step::Loud);
++	} else {
++		next(Step::Done);
++		stopMeasuring();
++		analyze();
++	}
++}
++
++void MicSetup::stopMeasuring()
++{
++	timer.stop();
++	if (microphone && step != Step::Idle) {
++		obs_source_remove_audio_capture_callback(microphone, captured, this);
++	}
++	for (const OBSSource &filter : paused) {
++		obs_source_set_enabled(filter, true);
++	}
++	paused.clear();
++	step = Step::Idle;
++	sentence->setVisible(false);
++	level->setVisible(false);
++	progress->setVisible(false);
++	microphones->setEnabled(true);
++	startButton->setText(QTStr("BestSettings.Again"));
++	startButton->setVisible(true);
++}
++
++void MicSetup::fail(const char *reason)
++{
++	text->setText(QTStr(reason));
++	adjustSize();
++}
++
++void MicSetup::analyze()
++{
++	const std::vector<Block> quiet = blocksOf(samples[0], rate, kQuietIgnored);
++	const std::vector<Block> talk = blocksOf(samples[1], rate, 0.0);
++	const std::vector<Block> loud = blocksOf(samples[2], rate, 0.0);
++	const double noise = loudnessAt(quiet, 0.8);
++
++	/* Pauses between the words must not make the voice look quieter than it is */
++	const double threshold = std::max({noise + 8.0, loudnessAt(talk, 0.95) - 22.0, -65.0});
++	double sum = 0.0;
++	int count = 0;
++	int clipped = 0;
++	for (const Block &block : talk) {
++		if (block.loudness > threshold) {
++			sum += std::pow(10.0, block.loudness / 10.0);
++			count++;
++		}
++		clipped += block.peak > 0.98f;
++	}
++	for (const Block &block : loud) {
++		clipped += block.peak > 0.98f;
++	}
++	if (count * kBlockSeconds < 2.0) {
++		fail("MicSetup.NotHeard");
++		return;
++	}
++	const double voice = 10.0 * std::log10(sum / count);
++	const double shout = std::max(loudnessAt(loud, 0.9), voice);
++
++	const double wanted = kVoiceTarget - voice;
++	const double gain = std::round(std::clamp(wanted, -20.0, kMaxGain) * 2.0) / 2.0;
++	const bool noisy = noise + gain > kSilentRoom;
++
++	plan.clear();
++	const auto add = [this](const char *id, const char *name) -> obs_data_t * {
++		if (!obs_source_get_display_name(id)) {
++			return nullptr;
++		}
++		plan.push_back({id, name, obs_data_create()});
++		obs_data_set_bool(plan.back().settings, kMark, true);
++		return plan.back().settings;
++	};
++	if (noisy) {
++		add("noise_suppress_filter_v2", "MicSetup.Filter.Noise");
++	}
++	if (obs_data_t *settings = add("gain_filter", "MicSetup.Filter.Gain")) {
++		obs_data_set_double(settings, "db", gain);
++	}
++	if (obs_data_t *settings = add("compressor_filter", "MicSetup.Filter.Even")) {
++		obs_data_set_double(settings, "ratio", shout - voice > 14.0 ? 4.0 : 3.0);
++		obs_data_set_double(settings, "threshold", kVoiceTarget);
++		obs_data_set_int(settings, "attack_time", 6);
++		obs_data_set_int(settings, "release_time", 120);
++		obs_data_set_double(settings, "output_gain", 2.0);
++	}
++	if (obs_data_t *settings = add("studio_scream", "MicSetup.Filter.Scream")) {
++		obs_data_set_double(settings, "limit", kScreamLimit);
++	}
++
++	/* A part of the normal voice and then the loud one, both are worth to be compared */
++	clip.assign(samples[1].begin(), samples[1].begin() + std::min(samples[1].size(), rate * 6));
++	clip.insert(clip.end(), samples[2].begin(), samples[2].begin() + std::min(samples[2].size(), rate * 4));
++
++	blog(LOG_INFO, "[mic-setup] noise %.1f dB, voice %.1f dB, loud %.1f dB, gain %.1f dB, %d clipped", noise, voice,
++	     shout, gain, clipped);
++
++	QStringList lines;
++	lines << QTStr(noise + gain < kSilentRoom ? "MicSetup.Room.Silent"
++		       : noise + gain < -45.0     ? "MicSetup.Room.Some"
++						  : "MicSetup.Room.Noisy");
++	lines << (gain > 1.0    ? QTStr("MicSetup.Voice.Quiet").arg(gain)
++		  : gain < -1.0 ? QTStr("MicSetup.Voice.Loud").arg(-gain)
++				: QTStr("MicSetup.Voice.Good"));
++	lines << QTStr("MicSetup.Even");
++	lines << QTStr("MicSetup.Scream");
++	QString html = "<ul><li>" + lines.join("</li><li>") + "</li></ul>";
++	if (clipped > 3) {
++		html += "<p>" + QTStr("MicSetup.Clipped") + "</p>";
++	} else if (wanted > kMaxGain) {
++		html += "<p>" + QTStr("MicSetup.TooQuiet") + "</p>";
++	}
++	html += "<p>" + QTStr("MicSetup.Listen") + "</p>";
++	result->setText(html);
++	result->setVisible(true);
++	text->setText(QTStr("MicSetup.Done"));
++
++	bool others = false;
++	for (const OBSSource &filter : filtersOf(microphone)) {
++		others = others || (obs_source_enabled(filter) && !isOwn(filter));
++	}
++	disableOthers->setVisible(others);
++	beforeButton->setVisible(true);
++	afterButton->setVisible(true);
++	applyButton->setVisible(true);
++	applyButton->setDefault(true);
++	applyButton->setFocus();
++	adjustSize();
++}
++
++void MicSetup::play(bool after)
++{
++	const bool again = player && playingAfter == after;
++	stopPlaying();
++	if (again) {
++		return;
++	}
++
++	registerPlayer();
++	player = obs_source_create_private(kPlayer, "studio voice player", nullptr);
++	if (!player) {
++		return;
++	}
++	if (after) {
++		for (const Filter &filter : plan) {
++			OBSSourceAutoRelease created =
++				obs_source_create_private(filter.id, QT_TO_UTF8(QTStr(filter.name)), filter.settings);
++			obs_source_filter_add(player, created);
++		}
++	}
++	obs_source_set_monitoring_enabled(player, true);
++	obs_source_inc_active(player);
++
++	playingAfter = after;
++	played = 0;
++	playStart = os_gettime_ns();
++	(after ? afterButton : beforeButton)->setText(QTStr("MicSetup.Stop"));
++	playTimer.start(10);
++	sendClip();
++}
++
++void MicSetup::sendClip()
++{
++	const uint64_t passed = os_gettime_ns() - playStart;
++	const size_t due = std::min(clip.size(), size_t((passed + 60000000ULL) * rate / 1000000000ULL));
++	if (due > played) {
++		obs_source_audio audio = {};
++		audio.data[0] = reinterpret_cast<const uint8_t *>(clip.data() + played);
++		audio.frames = uint32_t(due - played);
++		audio.speakers = SPEAKERS_MONO;
++		audio.format = AUDIO_FORMAT_FLOAT;
++		audio.samples_per_sec = uint32_t(rate);
++		audio.timestamp = playStart + uint64_t(played) * 1000000000ULL / rate;
++		played = due;
++		obs_source_output_audio(player, &audio);
++	}
++	/* The last piece needs a moment until it has been heard */
++	if (passed > uint64_t(clip.size()) * 1000000000ULL / rate + 500000000ULL) {
++		stopPlaying();
++	}
++}
++
++void MicSetup::stopPlaying()
++{
++	playTimer.stop();
++	if (player) {
++		obs_source_dec_active(player);
++		obs_source_set_monitoring_enabled(player, false);
++		player = nullptr;
++	}
++	beforeButton->setText(QTStr("MicSetup.Before"));
++	afterButton->setText(QTStr("MicSetup.After"));
++}
++
++void MicSetup::apply()
++{
++	stopPlaying();
++	if (OBSBasic::Get()->Active()) {
++		OBSMessageBox::information(this, windowTitle(), QTStr("MicSetup.Active"));
++		return;
++	}
++	if (!microphone || obs_source_removed(microphone)) {
++		reject();
++		return;
++	}
++
++	std::vector<OBSSource> own;
++	for (const OBSSource &filter : filtersOf(microphone)) {
++		if (isOwn(filter)) {
++			own.push_back(filter);
++			obs_source_set_enabled(filter, false);
++		} else if (disableOthers->isChecked() && !disableOthers->isHidden()) {
++			obs_source_set_enabled(filter, false);
++		}
++	}
++
++	for (const Filter &filter : plan) {
++		OBSSource target;
++		for (const OBSSource &known : own) {
++			if (strcmp(obs_source_get_id(known), filter.id) == 0) {
++				target = known;
++			}
++		}
++		if (target) {
++			obs_source_update(target, filter.settings);
++			obs_source_set_enabled(target, true);
++		} else {
++			/* The user may have a filter with the same name */
++			QString name = QTStr(filter.name);
++			for (int i = 2;; i++) {
++				OBSSourceAutoRelease taken =
++					obs_source_get_filter_by_name(microphone, QT_TO_UTF8(name));
++				if (!taken) {
++					break;
++				}
++				name = QTStr(filter.name) + " " + QString::number(i);
++			}
++			OBSSourceAutoRelease created =
++				obs_source_create(filter.id, QT_TO_UTF8(name), filter.settings, nullptr);
++			if (!created) {
++				continue;
++			}
++			obs_source_filter_add(microphone, created);
++			target = created.Get();
++		}
++		obs_source_filter_set_order(microphone, target, OBS_ORDER_MOVE_BOTTOM);
++	}
++
++	obs_source_set_volume(microphone, 1.0f);
++	const bool muted = obs_source_muted(microphone);
++	OBSBasic::Get()->SaveProject();
++
++	QString done = QTStr("MicSetup.Applied").arg(QT_UTF8(obs_source_get_name(microphone)));
++	if (muted) {
++		done += "\n\n" + QTStr("MicSetup.Muted");
++	}
++	OBSMessageBox::information(this, windowTitle(), done);
++	accept();
++}
+diff --git a/frontend/dialogs/MicSetup.hpp b/frontend/dialogs/MicSetup.hpp
+new file mode 100644
+index 0000000..1b21302
+--- /dev/null
++++ b/frontend/dialogs/MicSetup.hpp
+@@ -0,0 +1,81 @@
++#pragma once
++
++#include <obs.hpp>
++
++#include <QDialog>
++#include <QTimer>
++
++#include <mutex>
++#include <vector>
++
++class QCheckBox;
++class QComboBox;
++class QLabel;
++class QProgressBar;
++class QPushButton;
++
++/* Listens to the microphone for a moment and adds the filters that fit to voice and room */
++class MicSetup : public QDialog {
++	Q_OBJECT
++
++	enum class Step { Idle, Quiet, Talk, Loud, Done };
++
++	struct Filter {
++		const char *id;
++		const char *name;
++		OBSDataAutoRelease settings;
++	};
++
++	QComboBox *microphones;
++	QLabel *text;
++	QLabel *sentence;
++	QProgressBar *progress;
++	QProgressBar *level;
++	QLabel *result;
++	QCheckBox *disableOthers;
++	QPushButton *startButton;
++	QPushButton *beforeButton;
++	QPushButton *afterButton;
++	QPushButton *applyButton;
++
++	OBSSource microphone;
++	std::vector<OBSSource> paused;
++	QTimer timer;
++	Step step = Step::Idle;
++	uint64_t stepStart = 0;
++	size_t rate = 48000;
++
++	/* Filled by the audio thread */
++	std::mutex mutex;
++	std::vector<float> samples[3];
++	int recording = -1;
++	float peak = 0.0f;
++
++	std::vector<Filter> plan;
++
++	OBSSourceAutoRelease player;
++	QTimer playTimer;
++	std::vector<float> clip;
++	uint64_t playStart = 0;
++	size_t played = 0;
++	bool playingAfter = false;
++
++	void start();
++	void next(Step to);
++	void tick();
++	void stopMeasuring();
++	void analyze();
++	void fail(const char *reason);
++	void play(bool after);
++	void stopPlaying();
++	void sendClip();
++	void apply();
++
++	static void captured(void *param, obs_source_t *source, const audio_data *audio, bool muted);
++
++public:
++	explicit MicSetup(QWidget *parent);
++	~MicSetup() override;
++
++	static std::vector<OBSSource> findMicrophones();
++};
 diff --git a/frontend/dialogs/OBSAbout.cpp b/frontend/dialogs/OBSAbout.cpp
 index 9660008..370dfb3 100644
 --- a/frontend/dialogs/OBSAbout.cpp
@@ -8027,6 +8999,384 @@ index 0000000..7f382df
 +	StreamReportDialog(StreamReport *report, QWidget *parent);
 +
 +	void setData(const StreamReportData &data);
++};
+diff --git a/frontend/dialogs/StudioSearch.cpp b/frontend/dialogs/StudioSearch.cpp
+new file mode 100644
+index 0000000..62f548c
+--- /dev/null
++++ b/frontend/dialogs/StudioSearch.cpp
+@@ -0,0 +1,311 @@
++#include "StudioSearch.hpp"
++
++#include "ui_OBSBasicSettings.h"
++
++#include <OBSApp.hpp>
++#include <widgets/OBSBasic.hpp>
++
++#include <qt-wrappers.hpp>
++
++#include <QAbstractButton>
++#include <QFile>
++#include <QGroupBox>
++#include <QKeyEvent>
++#include <QLabel>
++#include <QLineEdit>
++#include <QListWidget>
++#include <QMenu>
++#include <QMenuBar>
++#include <QRegularExpression>
++#include <QSet>
++#include <QVBoxLayout>
++
++#include <algorithm>
++
++namespace {
++constexpr int kMaxResults = 14;
++constexpr int kEntryRole = Qt::UserRole;
++
++QString clean(QString text)
++{
++	static const QRegularExpression tags(QStringLiteral("<[^>]*>"));
++	static const QRegularExpression mnemonic(QStringLiteral("\\(&.\\)|&"));
++	text.remove(tags).remove(mnemonic);
++	text = text.simplified();
++	while (text.endsWith(':') || text.endsWith("...") || text.endsWith(QChar(0x2026))) {
++		text.chop(text.endsWith("...") ? 3 : 1);
++	}
++	return text.trimmed();
++}
++
++QStringList wordsOf(const QString &text)
++{
++	QString plain = text.toLower();
++	plain.replace(QChar(0xE4), "ae").replace(QChar(0xF6), "oe").replace(QChar(0xFC), "ue").replace(QChar(0xDF), "ss");
++	static const QRegularExpression separator(QStringLiteral("[^\\p{L}\\p{N}]+"));
++	return plain.split(separator, Qt::SkipEmptyParts);
++}
++
++/* 0 when the word does not occur, more the better it fits */
++int match(const QStringList &words, const QString &wanted)
++{
++	int best = 0;
++	for (const QString &word : words) {
++		if (word == wanted) {
++			return 3;
++		}
++		if (word.startsWith(wanted)) {
++			best = 2;
++		} else if (wanted.size() >= 4 && best < 2 && (word.contains(wanted) || (word.size() >= 5 && wanted.startsWith(word)))) {
++			best = 1;
++		}
++	}
++	return best;
++}
++} // namespace
++
++StudioSearch::StudioSearch(QWidget *parent) : QDialog(parent)
++{
++	setWindowTitle(QTStr("StudioSearch.Title"));
++	setWindowFlag(Qt::WindowContextHelpButtonHint, false);
++	resize(620, 460);
++
++	QVBoxLayout *layout = new QVBoxLayout(this);
++	layout->setSpacing(10);
++	input = new QLineEdit(this);
++	input->setPlaceholderText(QTStr("StudioSearch.Placeholder"));
++	input->setClearButtonEnabled(true);
++	QFont font = input->font();
++	font.setPointSizeF(font.pointSizeF() * 1.2);
++	input->setFont(font);
++	input->installEventFilter(this);
++	list = new QListWidget(this);
++	list->setWordWrap(true);
++	hint = new QLabel(QTStr("StudioSearch.Hint"), this);
++	hint->setWordWrap(true);
++	layout->addWidget(input);
++	layout->addWidget(list, 1);
++	layout->addWidget(hint);
++
++	connect(input, &QLineEdit::textChanged, this, &StudioSearch::update);
++	connect(input, &QLineEdit::returnPressed, this, &StudioSearch::choose);
++	connect(list, &QListWidget::itemClicked, this, &StudioSearch::choose);
++	input->setFocus();
++	loadKeywords();
++}
++
++/* Other words for the same thing, and problems that a setting solves */
++void StudioSearch::loadKeywords()
++{
++	std::string path;
++	if (!GetDataFilePath("SUCHWORTE.txt", path)) {
++		return;
++	}
++	QFile file(QString::fromStdString(path));
++	if (!file.open(QIODevice::ReadOnly)) {
++		return;
++	}
++	for (const QString &line : QString::fromUtf8(file.readAll()).split('\n')) {
++		const qsizetype split = line.indexOf('=');
++		if (split > 0 && !line.startsWith('#')) {
++			keywords[line.left(split).trimmed()] = line.mid(split + 1).trimmed();
++		}
++	}
++}
++
++void StudioSearch::add(Entry entry)
++{
++	if (entry.title.size() < 3 || entry.title.size() > 110) {
++		return;
++	}
++	entry.titleWords = wordsOf(entry.title);
++	entry.otherWords = wordsOf(entry.words + " " + entry.path);
++	entries.push_back(std::move(entry));
++}
++
++/* The real window is slow to create, for the names the empty form is enough */
++void StudioSearch::addSettings(const std::function<void(const QString &)> &open)
++{
++	QDialog form;
++	Ui::OBSBasicSettings ui;
++	ui.setupUi(&form);
++
++	QSet<QString> known;
++	for (QWidget *widget : form.findChildren<QWidget *>()) {
++		QString title;
++		if (QLabel *label = qobject_cast<QLabel *>(widget)) {
++			title = label->text();
++		} else if (QAbstractButton *button = qobject_cast<QAbstractButton *>(widget)) {
++			title = button->text();
++		} else if (QGroupBox *group = qobject_cast<QGroupBox *>(widget)) {
++			title = group->title();
++		}
++		title = clean(title);
++		/* Texts that are only filled in later */
++		if (title.isEmpty() || title.contains('%') || title.contains("Basic.") || title.contains(" here") ||
++		    !widget->isEnabledTo(&form)) {
++			continue;
++		}
++
++		QStringList path;
++		int page = -1;
++		int mode = -1;
++		for (QWidget *child = widget, *parent = widget->parentWidget(); parent;
++		     child = parent, parent = parent->parentWidget()) {
++			if (parent == ui.settingsPages) {
++				page = ui.settingsPages->indexOf(child);
++			} else if (parent == ui.outputModePages) {
++				mode = ui.outputModePages->indexOf(child);
++			} else if (QTabWidget *tabs = qobject_cast<QTabWidget *>(parent->parentWidget());
++				   tabs && qobject_cast<QStackedWidget *>(parent)) {
++				path.prepend(clean(tabs->tabText(tabs->indexOf(child))));
++			} else if (QGroupBox *group = qobject_cast<QGroupBox *>(parent)) {
++				if (!clean(group->title()).isEmpty()) {
++					path.prepend(clean(group->title()));
++				}
++			}
++		}
++		if (page < 0 || !ui.listWidget->item(page)) {
++			continue;
++		}
++		path.prepend(clean(ui.listWidget->item(page)->text()));
++		path.prepend(QTStr("StudioSearch.Settings"));
++		path.removeDuplicates();
++
++		const QString name = widget->objectName();
++		const QString where = path.join(QStringLiteral(" \u203A "));
++		if (known.contains(where + title) || name.isEmpty()) {
++			continue;
++		}
++		known.insert(where + title);
++		add({title, where, keywords.value("einstellung:" + name), mode, [open, name]() { open(name); }, {}, {}});
++	}
++}
++
++void StudioSearch::addMenus(QMenuBar *bar, const std::function<void(const QList<QAction *> &)> &open)
++{
++	const std::function<void(const QList<QAction *> &, const QStringList &)> visit =
++		[&](const QList<QAction *> &chain, const QStringList &path) {
++			QMenu *menu = chain.back()->menu();
++			if (!menu) {
++				return;
++			}
++			for (QAction *action : menu->actions()) {
++				const QString title = clean(action->text());
++				if (action->isSeparator() || !action->isVisible() || title.isEmpty()) {
++					continue;
++				}
++				const QList<QAction *> next = chain + QList<QAction *>{action};
++				add({title, path.join(QStringLiteral(" \u203A ")),
++				     keywords.value("menue:" + action->objectName()), -1,
++				     [open, next]() { open(next); }, {}, {}});
++				if (action->menu() && chain.size() < 3) {
++					visit(next, path + QStringList{title});
++				}
++			}
++		};
++	for (QAction *action : bar->actions()) {
++		if (action->isVisible() && action->menu()) {
++			visit({action}, {QTStr("StudioSearch.Menu.Path"), clean(action->text())});
++		}
++	}
++}
++
++void StudioSearch::addFilters(const std::function<void(const QString &)> &open)
++{
++	const char *id;
++	for (size_t i = 0; obs_enum_filter_types(i, &id); i++) {
++		const uint32_t flags = obs_get_source_output_flags(id);
++		const char *name = obs_source_get_display_name(id);
++		if (!name || (flags & (OBS_SOURCE_CAP_DISABLED | OBS_SOURCE_CAP_OBSOLETE))) {
++			continue;
++		}
++		const QString filter = id;
++		const bool audio = (flags & OBS_SOURCE_AUDIO) != 0;
++		add({QT_UTF8(name), QTStr(audio ? "StudioSearch.AudioFilter" : "StudioSearch.VideoFilter"),
++		     keywords.value("filter:" + filter), -1, [open, filter]() { open(filter); }, {}, {}});
++	}
++}
++
++void StudioSearch::update()
++{
++	list->clear();
++	/* Words that say nothing about what is wanted */
++	static const QSet<QString> filler = {"der",  "die",  "das",   "den",  "dem",  "ein",  "eine", "einen", "ich",
++					     "mein", "meine", "meinen", "ist", "sind", "wie",  "wo",   "kann",  "man",
++					     "zu",   "im",   "in",    "am",   "an",   "auf",  "fuer", "mit",   "und",
++					     "nicht", "wird", "will",  "stelle", "finde", "ich", "es", "the",  "my",
++					     "is",   "too",  "how",   "to",   "a",    "of",   "bei",  "mir",   "sehr"};
++	QStringList wanted = wordsOf(input->text());
++	wanted.removeIf([](const QString &word) { return filler.contains(word); });
++	if (wanted.isEmpty()) {
++		hint->setText(QTStr("StudioSearch.Hint"));
++		return;
++	}
++
++	const bool advanced =
++		astrcmpi(config_get_string(OBSBasic::Get()->Config(), "Output", "Mode"), "Advanced") == 0;
++	struct Hit {
++		const Entry *entry;
++		int found;
++		int score;
++	};
++	std::vector<Hit> hits;
++	int most = 0;
++	for (const Entry &entry : entries) {
++		if (entry.mode >= 0 && entry.mode != (advanced ? 1 : 0)) {
++			continue;
++		}
++		Hit hit{&entry, 0, 0};
++		for (const QString &word : wanted) {
++			const int title = match(entry.titleWords, word) * 3;
++			const int other = match(entry.otherWords, word) * 2;
++			hit.score += title + other;
++			hit.found += title || other;
++		}
++		if (hit.found) {
++			hits.push_back(hit);
++			most = std::max(most, hit.found);
++		}
++	}
++	/* Without an entry for all words, those with most of them help too */
++	hits.erase(std::remove_if(hits.begin(), hits.end(), [most](const Hit &hit) { return hit.found < most; }),
++		   hits.end());
++	std::stable_sort(hits.begin(), hits.end(), [](const Hit &a, const Hit &b) {
++		return a.score != b.score ? a.score > b.score
++					  : a.entry->titleWords.size() < b.entry->titleWords.size();
++	});
++
++	for (size_t i = 0; i < hits.size() && i < size_t(kMaxResults); i++) {
++		const Entry *entry = hits[i].entry;
++		QListWidgetItem *item = new QListWidgetItem(entry->title + "\n" + entry->path, list);
++		item->setData(kEntryRole, qulonglong(entry - entries.data()));
++	}
++	if (list->count()) {
++		list->setCurrentRow(0);
++	}
++	hint->setText(QTStr(hits.empty() ? "StudioSearch.Nothing" : "StudioSearch.Choose"));
++}
++
++void StudioSearch::choose()
++{
++	QListWidgetItem *item = list->currentItem();
++	if (!item) {
++		return;
++	}
++	chosen = entries[item->data(kEntryRole).toULongLong()].open;
++	accept();
++}
++
++bool StudioSearch::eventFilter(QObject *object, QEvent *event)
++{
++	if (object == input && event->type() == QEvent::KeyPress) {
++		const int key = static_cast<QKeyEvent *>(event)->key();
++		if ((key == Qt::Key_Down || key == Qt::Key_Up) && list->count()) {
++			const int row = list->currentRow() + (key == Qt::Key_Down ? 1 : -1);
++			list->setCurrentRow(std::clamp(row, 0, list->count() - 1));
++			return true;
++		}
++	}
++	return QDialog::eventFilter(object, event);
++}
+diff --git a/frontend/dialogs/StudioSearch.hpp b/frontend/dialogs/StudioSearch.hpp
+new file mode 100644
+index 0000000..5dddedd
+--- /dev/null
++++ b/frontend/dialogs/StudioSearch.hpp
+@@ -0,0 +1,55 @@
++#pragma once
++
++#include <QDialog>
++#include <QHash>
++#include <QList>
++
++#include <functional>
++#include <vector>
++
++class QAction;
++class QLabel;
++class QLineEdit;
++class QListWidget;
++class QMenuBar;
++
++/* Finds settings, menu entries and filters by their name or by a problem. It only shows where they are. */
++class StudioSearch : public QDialog {
++	struct Entry {
++		QString title;
++		QString path;
++		QString words;
++		/* Settings of the other output mode are hidden */
++		int mode = -1;
++		std::function<void()> open;
++
++		/* Prepared for comparing */
++		QStringList titleWords;
++		QStringList otherWords;
++	};
++
++	QLineEdit *input;
++	QListWidget *list;
++	QLabel *hint;
++	std::vector<Entry> entries;
++	QHash<QString, QString> keywords;
++	std::function<void()> chosen;
++
++	void loadKeywords();
++	void add(Entry entry);
++	void update();
++	void choose();
++
++protected:
++	bool eventFilter(QObject *object, QEvent *event) override;
++
++public:
++	explicit StudioSearch(QWidget *parent);
++
++	void addSettings(const std::function<void(const QString &)> &open);
++	void addMenus(QMenuBar *bar, const std::function<void(const QList<QAction *> &)> &open);
++	void addFilters(const std::function<void(const QString &)> &open);
++
++	/* Runs after the window has been closed, empty when nothing was chosen */
++	std::function<void()> result() const { return chosen; }
 +};
 diff --git a/frontend/dialogs/TwitchConnect.cpp b/frontend/dialogs/TwitchConnect.cpp
 new file mode 100644
@@ -25682,19 +27032,20 @@ index 4c2f257..9ac1241 100644
  void OBSImporter::importCollections()
  {
 diff --git a/frontend/obs-main.cpp b/frontend/obs-main.cpp
-index 96248b4..077c4b8 100644
+index 96248b4..d9b64ad 100644
 --- a/frontend/obs-main.cpp
 +++ b/frontend/obs-main.cpp
-@@ -21,6 +21,8 @@
+@@ -21,6 +21,9 @@
  #ifdef __APPLE__
  #include <dialogs/OBSPermissions.hpp>
  #endif
 +#include <utility/StudioElevation.hpp>
++#include <utility/StudioBackup.hpp>
 +#include <utility/StudioMigration.hpp>
  #include <utility/BaseLexer.hpp>
  #include <utility/OBSTranslator.hpp>
  #include <utility/platform.hpp>
-@@ -72,7 +74,8 @@ bool opt_start_virtualcam = false;
+@@ -72,7 +75,8 @@ bool opt_start_virtualcam = false;
  bool opt_minimize_tray = false;
  bool opt_allow_opengl = false;
  bool opt_always_on_top = false;
@@ -25704,7 +27055,7 @@ index 96248b4..077c4b8 100644
  bool opt_disable_missing_files_check = false;
  string opt_starting_collection;
  string opt_starting_profile;
-@@ -397,10 +400,10 @@ static void create_log_file(fstream &logFile)
+@@ -397,10 +401,10 @@ static void create_log_file(fstream &logFile)
  {
  	stringstream dst;
  
@@ -25717,7 +27068,7 @@ index 96248b4..077c4b8 100644
  
  	BPtr<char> path(GetAppConfigPathPtr(dst.str().c_str()));
  
-@@ -413,7 +416,7 @@ static void create_log_file(fstream &logFile)
+@@ -413,7 +417,7 @@ static void create_log_file(fstream &logFile)
  #endif
  
  	if (logFile.is_open()) {
@@ -25726,7 +27077,7 @@ index 96248b4..077c4b8 100644
  		base_set_log_handler(do_log, &logFile);
  	} else {
  		blog(LOG_ERROR, "Failed to open log file");
-@@ -455,7 +458,7 @@ static void SaveProfilerData(const ProfilerSnapshot &snap)
+@@ -455,7 +459,7 @@ static void SaveProfilerData(const ProfilerSnapshot &snap)
  
  #define LITERAL_SIZE(x) x, (sizeof(x) - 1)
  	ostringstream dst;
@@ -25735,7 +27086,7 @@ index 96248b4..077c4b8 100644
  	dst.write(currentLogFile.c_str(), pos);
  	dst.write(LITERAL_SIZE(".csv.gz"));
  #undef LITERAL_SIZE
-@@ -542,11 +545,14 @@ static int run_program(fstream &logFile, int argc, char *argv[])
+@@ -542,11 +546,14 @@ static int run_program(fstream &logFile, int argc, char *argv[])
  		QFontDatabase::addApplicationFont(":/fonts/OpenSans-Regular.ttf");
  		QFontDatabase::addApplicationFont(":/fonts/OpenSans-Bold.ttf");
  		QFontDatabase::addApplicationFont(":/fonts/OpenSans-Italic.ttf");
@@ -25751,7 +27102,7 @@ index 96248b4..077c4b8 100644
  
  		OBSTranslator translator;
  		program.installTranslator(&translator);
-@@ -718,7 +724,7 @@ static int run_program(fstream &logFile, int argc, char *argv[])
+@@ -718,7 +725,7 @@ static int run_program(fstream &logFile, int argc, char *argv[])
  #ifdef _WIN32
  
  #define CRASH_MESSAGE                                                      \
@@ -25760,7 +27111,7 @@ index 96248b4..077c4b8 100644
  	"to the clipboard? The crash log will still be saved to:\n\n%s"
  
  static void main_crash_handler(const char *format, va_list args, void * /* param */)
-@@ -728,7 +734,7 @@ static void main_crash_handler(const char *format, va_list args, void * /* param
+@@ -728,7 +735,7 @@ static void main_crash_handler(const char *format, va_list args, void * /* param
  	vsnprintf(text, MAX_CRASH_REPORT_SIZE, format, args);
  	text[MAX_CRASH_REPORT_SIZE - 1] = 0;
  
@@ -25769,7 +27120,7 @@ index 96248b4..077c4b8 100644
  
  	delete_oldest_file(true, crashFilePath.c_str());
  
-@@ -765,7 +771,7 @@ static void main_crash_handler(const char *format, va_list args, void * /* param
+@@ -765,7 +772,7 @@ static void main_crash_handler(const char *format, va_list args, void * /* param
  
  	string finalMessage = string(message_buffer.get(), message_buffer.get() + size);
  
@@ -25778,7 +27129,7 @@ index 96248b4..077c4b8 100644
  
  	if (ret == IDYES) {
  		size_t len = strlen(text);
-@@ -824,7 +830,7 @@ static inline bool arg_is(const char *arg, const char *long_form, const char *sh
+@@ -824,7 +831,7 @@ static inline bool arg_is(const char *arg, const char *long_form, const char *sh
  
  #ifdef _WIN32
  static constexpr char vcRunErrorTitle[] = "Outdated Visual C++ Runtime";
@@ -25787,7 +27138,7 @@ index 96248b4..077c4b8 100644
  					"Redistributables.\n\nYou will now be directed to the download page.";
  static constexpr char vcRunInstallerUrl[] = "https://obsproject.com/visual-studio-2022-runtimes";
  
-@@ -926,6 +932,10 @@ int main(int argc, char *argv[])
+@@ -926,6 +933,10 @@ int main(int argc, char *argv[])
  		return 1;
  	}
  
@@ -25798,7 +27149,7 @@ index 96248b4..077c4b8 100644
  	// Try to keep this as early as possible
  	install_dll_blocklist_hook();
  
-@@ -1061,7 +1071,7 @@ int main(int argc, char *argv[])
+@@ -1061,7 +1072,7 @@ int main(int argc, char *argv[])
  			exit(0);
  
  		} else if (arg_is(argv[i], "--version", "-V")) {
@@ -25807,11 +27158,12 @@ index 96248b4..077c4b8 100644
  			exit(0);
  		}
  	}
-@@ -1087,6 +1097,8 @@ int main(int argc, char *argv[])
+@@ -1087,6 +1098,9 @@ int main(int argc, char *argv[])
  
  	fstream logFile;
  
 +	MigrateStudioConfig();
++	StudioBackup::finishPrepared();
 +
  	curl_global_init(CURL_GLOBAL_ALL);
  	int ret = run_program(logFile, argc, argv);
@@ -25829,6 +27181,52 @@ index d35bbf4..af7c434 100644
  constexpr std::string_view OBSPluginManagerModulesFile = "modules.json";
  
  void PluginManager::preLoad()
+diff --git a/frontend/settings/OBSBasicSettings.cpp b/frontend/settings/OBSBasicSettings.cpp
+index 765bb29..b77103b 100644
+--- a/frontend/settings/OBSBasicSettings.cpp
++++ b/frontend/settings/OBSBasicSettings.cpp
+@@ -46,6 +46,8 @@
+ 
+ #include <sstream>
+ 
++#include <widgets/StudioHighlight.hpp>
++
+ #include "moc_OBSBasicSettings.cpp"
+ 
+ using namespace std;
+@@ -336,6 +338,18 @@ void RestrictResetBitrates(initializer_list<QComboBox *> boxes, int maxbitrate);
+ #define ADV_RESTART     &OBSBasicSettings::AdvancedChangedRestart
+ /* clang-format on */
+ 
++void OBSBasicSettings::ShowSetting(const QString &name)
++{
++	QWidget *target = findChild<QWidget *>(name);
++	for (QWidget *page = target; page; page = page->parentWidget()) {
++		if (page->parentWidget() == ui->settingsPages) {
++			ui->listWidget->setCurrentRow(ui->settingsPages->indexOf(page));
++			break;
++		}
++	}
++	StudioHighlight::show(target);
++}
++
+ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
+ 	: QDialog(parent),
+ 	  main(qobject_cast<OBSBasic *>(parent)),
+diff --git a/frontend/settings/OBSBasicSettings.hpp b/frontend/settings/OBSBasicSettings.hpp
+index 0922880..29ba875 100644
+--- a/frontend/settings/OBSBasicSettings.hpp
++++ b/frontend/settings/OBSBasicSettings.hpp
+@@ -449,6 +449,9 @@ protected:
+ 
+ public:
+ 	OBSBasicSettings(QWidget *parent);
++
++	/* Opens the page with this widget and lets it light up */
++	void ShowSetting(const QString &name);
+ 	~OBSBasicSettings();
+ 
+ 	inline const QIcon &GetHotkeyConflictIcon() const { return hotkeyConflictIcon; }
 diff --git a/frontend/settings/OBSBasicSettings_Stream.cpp b/frontend/settings/OBSBasicSettings_Stream.cpp
 index 1307e26..1e803cf 100644
 --- a/frontend/settings/OBSBasicSettings_Stream.cpp
@@ -26593,6 +27991,830 @@ index 0000000..fd7b4a3
 +
 +	static QString folder();
 +};
+diff --git a/frontend/utility/StudioBackup.cpp b/frontend/utility/StudioBackup.cpp
+new file mode 100644
+index 0000000..26fc196
+--- /dev/null
++++ b/frontend/utility/StudioBackup.cpp
+@@ -0,0 +1,776 @@
++#include "StudioBackup.hpp"
++
++#include <OBSApp.hpp>
++
++#include <qt-wrappers.hpp>
++
++#include <QDir>
++#include <QDirIterator>
++#include <QFile>
++#include <QFileInfo>
++#include <QHash>
++#include <QJsonArray>
++#include <QJsonDocument>
++#include <QJsonObject>
++#include <QRegularExpression>
++#include <QSaveFile>
++#include <QSet>
++#include <QUrl>
++
++#include <algorithm>
++#include <array>
++#include <functional>
++#include <vector>
++
++namespace {
++constexpr int kFormat = 1;
++constexpr int kKeepAutomatic = 5;
++/* The simple zip format ends at 4 GB */
++constexpr qint64 kMaxSize = 3900LL * 1024 * 1024;
++constexpr qint64 kMaxConfigFile = 50LL * 1024 * 1024;
++constexpr qint64 kChunk = 1024 * 1024;
++/* A page can lie in a folder with thousands of other things */
++constexpr int kMaxPageFiles = 400;
++constexpr qint64 kMaxPageSize = 300LL * 1024 * 1024;
++
++const QString kIndex = QStringLiteral("sicherung.json");
++const QString kConfig = QStringLiteral("config/");
++const QString kMedia = QStringLiteral("media/");
++const QString kPrepared = QStringLiteral("restore");
++const QString kReady = QStringLiteral("bereit");
++
++/* The browser keeps its logins in its folder, and remote control has a password */
++const QStringList kSkippedPlugins = {"obs-browser", "obs-websocket", "rtmp-services"};
++const QStringList kPageFiles = {"css", "js",  "json", "png", "jpg",  "jpeg", "gif",  "svg", "webp", "webm",
++				"mp4", "mp3", "ogg",  "wav", "woff", "woff2", "ttf", "otf", "txt"};
++
++const QStringList kPictures = {"png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "avif"};
++
++QString configFolder(const QString &name = QString())
++{
++	BPtr<char> path = GetAppConfigPathPtr("streamcore-studio");
++	return name.isEmpty() ? QT_UTF8(path) : QDir(QT_UTF8(path)).filePath(name);
++}
++
++uint32_t updateCrc(uint32_t crc, const char *data, qint64 size)
++{
++	static const std::array<uint32_t, 256> table = []() {
++		std::array<uint32_t, 256> values{};
++		for (uint32_t i = 0; i < 256; i++) {
++			uint32_t value = i;
++			for (int bit = 0; bit < 8; bit++) {
++				value = value & 1 ? 0xEDB88320U ^ (value >> 1) : value >> 1;
++			}
++			values[i] = value;
++		}
++		return values;
++	}();
++	for (qint64 i = 0; i < size; i++) {
++		crc = table[(crc ^ uint8_t(data[i])) & 0xFF] ^ (crc >> 8);
++	}
++	return crc;
++}
++
++void put(QByteArray &out, uint32_t value, int bytes)
++{
++	for (int i = 0; i < bytes; i++) {
++		out.append(char(value >> (8 * i) & 0xFF));
++	}
++}
++
++uint32_t get(const QByteArray &in, qsizetype at, int bytes)
++{
++	uint32_t value = 0;
++	for (int i = 0; i < bytes; i++) {
++		value |= uint32_t(uint8_t(in[at + i])) << (8 * i);
++	}
++	return value;
++}
++
++struct Entry {
++	QByteArray name;
++	uint32_t crc = 0;
++	uint32_t size = 0;
++	uint32_t offset = 0;
++};
++
++/* Writes files without compression: pictures, videos and sounds are compressed already */
++class ZipWriter {
++	QSaveFile file;
++	std::vector<Entry> entries;
++	uint32_t stamp;
++
++	QByteArray header(const Entry &entry, bool central) const
++	{
++		QByteArray data;
++		put(data, central ? 0x02014b50 : 0x04034b50, 4);
++		if (central) {
++			put(data, 20, 2);
++		}
++		put(data, 20, 2);
++		put(data, 0x0800, 2);
++		put(data, 0, 2);
++		put(data, stamp, 4);
++		put(data, entry.crc, 4);
++		put(data, entry.size, 4);
++		put(data, entry.size, 4);
++		put(data, uint32_t(entry.name.size()), 2);
++		put(data, 0, 2);
++		if (central) {
++			put(data, 0, 2);
++			put(data, 0, 2);
++			put(data, 0, 2);
++			put(data, 0, 4);
++			put(data, entry.offset, 4);
++		}
++		return data + entry.name;
++	}
++
++public:
++	explicit ZipWriter(const QString &path) : file(path)
++	{
++		const QDateTime now = QDateTime::currentDateTime();
++		const uint32_t time = uint32_t(now.time().hour() << 11 | now.time().minute() << 5 | now.time().second() / 2);
++		const uint32_t date =
++			uint32_t((now.date().year() - 1980) << 9 | now.date().month() << 5 | now.date().day());
++		stamp = date << 16 | time;
++	}
++
++	bool open() { return file.open(QIODevice::WriteOnly); }
++	bool fits(qint64 size) const { return file.pos() + size < kMaxSize && entries.size() < 60000; }
++	QString error() const { return file.errorString(); }
++
++	bool add(const QString &name, const QByteArray &data)
++	{
++		Entry entry{name.toUtf8(), ~updateCrc(~0U, data.constData(), data.size()), uint32_t(data.size()),
++			    uint32_t(file.pos())};
++		const QByteArray head = header(entry, false);
++		entries.push_back(entry);
++		return file.write(head) == head.size() && file.write(data) == data.size();
++	}
++
++	/* Returns false only when writing failed. A file that cannot be read ends up shorter. */
++	bool add(const QString &name, QFile &source, const std::function<bool(qint64)> &progress)
++	{
++		Entry entry{name.toUtf8(), 0, 0, uint32_t(file.pos())};
++		const QByteArray placeholder = header(entry, false);
++		if (file.write(placeholder) != placeholder.size()) {
++			return false;
++		}
++		uint32_t crc = ~0U;
++		qint64 size = 0;
++		while (true) {
++			const QByteArray chunk = source.read(kChunk);
++			if (chunk.isEmpty() || !fits(chunk.size())) {
++				break;
++			}
++			crc = updateCrc(crc, chunk.constData(), chunk.size());
++			size += chunk.size();
++			if (file.write(chunk) != chunk.size() || !progress(chunk.size())) {
++				return false;
++			}
++		}
++		entry.crc = ~crc;
++		entry.size = uint32_t(size);
++		const qint64 end = file.pos();
++		const QByteArray head = header(entry, false);
++		entries.push_back(entry);
++		return file.seek(entry.offset) && file.write(head) == head.size() && file.seek(end);
++	}
++
++	bool finish()
++	{
++		const uint32_t start = uint32_t(file.pos());
++		QByteArray data;
++		for (const Entry &entry : entries) {
++			data += header(entry, true);
++		}
++		const uint32_t size = uint32_t(data.size());
++		put(data, 0x06054b50, 4);
++		put(data, 0, 4);
++		put(data, uint32_t(entries.size()), 2);
++		put(data, uint32_t(entries.size()), 2);
++		put(data, size, 4);
++		put(data, start, 4);
++		put(data, 0, 2);
++		return file.write(data) == data.size() && file.commit();
++	}
++};
++
++/* Reads only what ZipWriter writes */
++class ZipReader {
++	QFile file;
++	QHash<QString, Entry> entries;
++
++public:
++	explicit ZipReader(const QString &path) : file(path) {}
++
++	QStringList names() const { return entries.keys(); }
++	bool has(const QString &name) const { return entries.contains(name); }
++	qint64 size(const QString &name) const { return entries.value(name).size; }
++
++	bool open()
++	{
++		if (!file.open(QIODevice::ReadOnly) || file.size() < 22) {
++			return false;
++		}
++		file.seek(file.size() - 22);
++		const QByteArray end = file.read(22);
++		if (end.size() != 22 || get(end, 0, 4) != 0x06054b50) {
++			return false;
++		}
++		const uint32_t count = get(end, 10, 2);
++		const qint64 length = get(end, 12, 4);
++		const qint64 start = get(end, 16, 4);
++		if (start + length + 22 != file.size() || !file.seek(start)) {
++			return false;
++		}
++		const QByteArray data = file.read(length);
++		qsizetype at = 0;
++		for (uint32_t i = 0; i < count; i++) {
++			if (at + 46 > data.size() || get(data, at, 4) != 0x02014b50 || get(data, at + 10, 2) != 0) {
++				return false;
++			}
++			const qsizetype name = get(data, at + 28, 2);
++			const qsizetype extra = get(data, at + 30, 2) + get(data, at + 32, 2);
++			if (at + 46 + name + extra > data.size()) {
++				return false;
++			}
++			const Entry entry{data.mid(at + 46, name), get(data, at + 16, 4), get(data, at + 24, 4),
++					  get(data, at + 42, 4)};
++			if (qint64(entry.offset) + entry.size > start) {
++				return false;
++			}
++			entries.insert(QString::fromUtf8(entry.name), entry);
++			at += 46 + name + extra;
++		}
++		return true;
++	}
++
++	bool read(const QString &name, const std::function<bool(const QByteArray &)> &receive)
++	{
++		const auto found = entries.constFind(name);
++		if (found == entries.constEnd() || !file.seek(found->offset)) {
++			return false;
++		}
++		const QByteArray head = file.read(30);
++		if (head.size() != 30 || get(head, 0, 4) != 0x04034b50 ||
++		    !file.seek(qint64(found->offset) + 30 + get(head, 26, 2) + get(head, 28, 2))) {
++			return false;
++		}
++		uint32_t crc = ~0U;
++		for (qint64 left = found->size; left > 0;) {
++			const QByteArray chunk = file.read(qMin(left, kChunk));
++			if (chunk.isEmpty() || !receive(chunk)) {
++				return false;
++			}
++			crc = updateCrc(crc, chunk.constData(), chunk.size());
++			left -= chunk.size();
++		}
++		return ~crc == found->crc;
++	}
++
++	QByteArray text(const QString &name)
++	{
++		QByteArray data;
++		if (size(name) > kMaxConfigFile || !read(name, [&data](const QByteArray &chunk) {
++			    data += chunk;
++			    return true;
++		    })) {
++			return {};
++		}
++		return data;
++	}
++
++	/* Names come from outside and must not leave the target folder */
++	static bool safe(const QString &name)
++	{
++		static const QRegularExpression bad(QStringLiteral("[\\\\:*?\"<>|\\x00-\\x1f]|^/|/$|//"));
++		if (name.isEmpty() || name.size() > 400 || name.contains(bad)) {
++			return false;
++		}
++		const QStringList parts = name.split('/');
++		return !parts.contains("..") && !parts.contains(".");
++	}
++};
++
++/* Belongs to this computer or this login. It is not saved, and loading a backup leaves it as it is. */
++bool isLocal(const QString &section, const QString &key)
++{
++	static const QSet<QString> sections = {"Auth", "Twitch", "Restream", "TwitchStats", "Locations"};
++	static const QRegularExpression keys(
++		QStringLiteral("token|passw|secret|streamkey|^FFURL$|^InstallGUID$|^SkipBuild$|^LastUpdateCheck$"),
++		QRegularExpression::CaseInsensitiveOption);
++	return sections.contains(section) || section.startsWith("YouTube") || key.contains(keys);
++}
++
++struct Section {
++	QString name;
++	QStringList lines;
++};
++
++std::vector<Section> parseIni(const QByteArray &data)
++{
++	std::vector<Section> sections;
++	for (QString line : QString::fromUtf8(data).split('\n')) {
++		line = line.trimmed();
++		if (line.startsWith('[') && line.endsWith(']')) {
++			sections.push_back({line.mid(1, line.size() - 2), {}});
++		} else if (!line.isEmpty() && !line.startsWith('#') && !sections.empty()) {
++			sections.back().lines << line;
++		}
++	}
++	return sections;
++}
++
++QByteArray writeIni(const std::vector<Section> &sections)
++{
++	QString text;
++	for (const Section &section : sections) {
++		if (!section.lines.isEmpty()) {
++			text += "[" + section.name + "]\n" + section.lines.join('\n') + "\n\n";
++		}
++	}
++	return text.toUtf8();
++}
++
++std::vector<Section> filterIni(const std::vector<Section> &sections, bool local)
++{
++	std::vector<Section> result;
++	for (const Section &section : sections) {
++		Section part{section.name, {}};
++		for (const QString &line : section.lines) {
++			if (isLocal(section.name, line.section('=', 0, 0).trimmed()) == local) {
++				part.lines << line;
++			}
++		}
++		result.push_back(part);
++	}
++	return result;
++}
++
++QByteArray mergeIni(const QByteArray &backup, const QByteArray &current)
++{
++	std::vector<Section> result = filterIni(parseIni(backup), false);
++	for (const Section &section : filterIni(parseIni(current), true)) {
++		const auto known = std::find_if(result.begin(), result.end(),
++						[&section](const Section &other) { return other.name == section.name; });
++		if (known != result.end()) {
++			known->lines += section.lines;
++		} else {
++			result.push_back(section);
++		}
++	}
++	return writeIni(result);
++}
++
++/* Only the name of the service, never the key. The address of an own server can contain the key as well. */
++QByteArray serviceWithoutKey(const QByteArray &data)
++{
++	const QJsonObject source = QJsonDocument::fromJson(data).object();
++	const QJsonObject all = source["settings"].toObject();
++	QJsonObject settings;
++	if (source["type"].toString() == "rtmp_common") {
++		for (const char *name : {"service", "server", "protocol"}) {
++			if (all.contains(name)) {
++				settings[name] = all[name];
++			}
++		}
++	}
++	return QJsonDocument(QJsonObject{{"type", source["type"]}, {"settings", settings}}).toJson();
++}
++
++QString localFile(const QString &text)
++{
++	if (text.size() < 4 || text.size() > 2000 || text.contains('\n')) {
++		return {};
++	}
++	const QString path = text.startsWith("file:///") ? QUrl(text).toLocalFile() : text;
++	if (!QDir::isAbsolutePath(path)) {
++		return {};
++	}
++	return path;
++}
++
++void collectFiles(const QJsonValue &value, QSet<QString> &found)
++{
++	if (value.isObject()) {
++		const QJsonObject object = value.toObject();
++		for (auto it = object.begin(); it != object.end(); ++it) {
++			collectFiles(it.value(), found);
++		}
++	} else if (value.isArray()) {
++		for (const QJsonValue &item : value.toArray()) {
++			collectFiles(item, found);
++		}
++	} else if (value.isString()) {
++		const QString path = localFile(value.toString());
++		static const QStringList programs = {"exe", "dll", "lnk", "vst3", "so"};
++		if (!path.isEmpty() && !programs.contains(QFileInfo(path).suffix().toLower()) &&
++		    (QFileInfo(path).isFile() || QFileInfo(path).isDir())) {
++			found.insert(value.toString());
++		}
++	}
++}
++
++QJsonValue replaceFiles(const QJsonValue &value, const QHash<QString, QString> &moved)
++{
++	if (value.isObject()) {
++		QJsonObject object = value.toObject();
++		for (auto it = object.begin(); it != object.end(); ++it) {
++			it.value() = replaceFiles(it.value(), moved);
++		}
++		return object;
++	}
++	if (value.isArray()) {
++		QJsonArray array = value.toArray();
++		for (qsizetype i = 0; i < array.size(); i++) {
++			array[i] = replaceFiles(array[i], moved);
++		}
++		return array;
++	}
++	return value.isString() && moved.contains(value.toString()) ? QJsonValue(moved[value.toString()]) : value;
++}
++
++QByteArray readFile(const QString &path)
++{
++	QFile file(path);
++	return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
++}
++
++bool writeFile(const QString &path, const QByteArray &data)
++{
++	if (!QDir().mkpath(QFileInfo(path).path())) {
++		return false;
++	}
++	QSaveFile file(path);
++	return file.open(QIODevice::WriteOnly) && file.write(data) == data.size() && file.commit();
++}
++
++/* Files of the settings folder that belong into a backup */
++QStringList configFiles()
++{
++	const QDir root(configFolder());
++	QStringList files;
++	for (const char *name : {"user.ini", "global.ini"}) {
++		if (root.exists(name)) {
++			files << name;
++		}
++	}
++	for (const char *part : {"basic", "plugin_config", "plugin_manager", "themes", "stream-reports"}) {
++		QDirIterator it(root.filePath(part), QDir::Files | QDir::Hidden, QDirIterator::Subdirectories);
++		while (it.hasNext()) {
++			const QString name = root.relativeFilePath(it.next());
++			const QString suffix = it.fileInfo().suffix().toLower();
++			const QStringList parts = name.split('/');
++			if (suffix == "bak" || suffix == "tmp" || suffix == "out" ||
++			    it.fileInfo().size() > kMaxConfigFile ||
++			    (parts[0] == "plugin_config" && kSkippedPlugins.contains(parts.value(1)))) {
++				continue;
++			}
++			files << name;
++		}
++	}
++	return files;
++}
++
++struct MediaFile {
++	QString name;
++	QString path;
++	qint64 size;
++};
++
++void removeOldBackups()
++{
++	const QFileInfoList files =
++		QDir(StudioBackup::folder()).entryInfoList({"Automatisch *.zip"}, QDir::Files, QDir::Name | QDir::Reversed);
++	for (qsizetype i = kKeepAutomatic; i < files.size(); i++) {
++		QFile::remove(files[i].filePath());
++	}
++}
++} // namespace
++
++QString StudioBackup::folder()
++{
++	const QString path = configFolder("backups");
++	QDir().mkpath(path);
++	return path;
++}
++
++QString StudioBackup::create(const QString &path, bool media, Progress &progress)
++{
++	const QDir root(configFolder());
++	ZipWriter zip(path);
++	if (!zip.open()) {
++		return zip.error();
++	}
++
++	QSet<QString> references;
++	bool written = true;
++	for (const QString &name : configFiles()) {
++		QByteArray data = readFile(root.filePath(name));
++		const QString file = name.section('/', -1);
++		if (name.endsWith(".ini", Qt::CaseInsensitive)) {
++			data = writeIni(filterIni(parseIni(data), false));
++		} else if (file == "service.json") {
++			data = serviceWithoutKey(data);
++		} else if (media && name.startsWith("basic/scenes/")) {
++			collectFiles(QJsonDocument::fromJson(data).object(), references);
++		}
++		written = written && zip.add(kConfig + name, data);
++	}
++
++	/* Every file or folder that is used gets its own number, so that equal names do not collide */
++	std::vector<MediaFile> files;
++	QJsonArray index;
++	QHash<QString, int> numbers;
++	qint64 total = 0;
++	const auto take = [&files, &total](const QString &name, const QFileInfo &info) {
++		files.push_back({name, info.filePath(), info.size()});
++		total += info.size();
++	};
++	for (const QString &reference : references) {
++		const QFileInfo info(localFile(reference));
++		const QString key = info.absoluteFilePath();
++		const bool known = numbers.contains(key);
++		const int number = known ? numbers[key] : int(numbers.size());
++		numbers[key] = number;
++		const QString prefix = kMedia + QString::number(number) + "/";
++		index.append(QJsonObject{{"path", reference},
++					 {"name", info.isDir() ? prefix : prefix + info.fileName()},
++					 {"folder", info.isDir()}});
++		if (known) {
++			continue;
++		}
++		if (info.isDir()) {
++			for (const QFileInfo &item : QDir(key).entryInfoList(QDir::Files)) {
++				if (kPictures.contains(item.suffix().toLower())) {
++					take(prefix + item.fileName(), item);
++				}
++			}
++			continue;
++		}
++		take(prefix + info.fileName(), info);
++
++		/* A page needs its pictures and scripts, which are not mentioned in the scenes */
++		if (info.suffix().toLower() == "html" || info.suffix().toLower() == "htm") {
++			const QDir folder = info.dir();
++			QDirIterator it(folder.path(), QDir::Files, QDirIterator::Subdirectories);
++			qint64 size = 0;
++			for (int count = 0; it.hasNext() && count < kMaxPageFiles;) {
++				it.next();
++				if (kPageFiles.contains(it.fileInfo().suffix().toLower()) &&
++				    size + it.fileInfo().size() < kMaxPageSize) {
++					take(prefix + folder.relativeFilePath(it.filePath()), it.fileInfo());
++					size += it.fileInfo().size();
++					count++;
++				}
++			}
++		}
++	}
++
++	qint64 done = 0;
++	for (const MediaFile &item : files) {
++		QFile file(item.path);
++		if (!ZipReader::safe(item.name) || !zip.fits(item.size) || !file.open(QIODevice::ReadOnly)) {
++			progress.skipped << QDir::toNativeSeparators(item.path);
++			total -= item.size;
++			continue;
++		}
++		written = written && zip.add(item.name, file, [&](qint64 size) {
++			done += size;
++			progress.percent = int(qMin<qint64>(99, done * 100 / qMax<qint64>(1, total)));
++			return !progress.cancelled;
++		});
++		if (!written) {
++			break;
++		}
++	}
++
++	const QJsonObject info{{"format", kFormat},
++			       {"version", STUDIO_VERSION},
++			       {"created", QDateTime::currentDateTime().toString(Qt::ISODate)},
++			       {"withMedia", media},
++			       {"media", index}};
++	written = written && zip.add(kIndex, QJsonDocument(info).toJson());
++	if (progress.cancelled || !written || !zip.finish()) {
++		/* Without finishing, the unfinished file is removed by itself */
++		return progress.cancelled ? QString() : zip.error();
++	}
++	blog(LOG_INFO, "[backup] Saved, %d media files, %d left out", int(files.size()), int(progress.skipped.size()));
++	return {};
++}
++
++QString StudioBackup::createAutomatic(const QString &reason)
++{
++	Progress progress;
++	const QString name = "Automatisch " + QDateTime::currentDateTime().toString("yyyy-MM-dd HH-mm-ss") + " (" +
++			     reason + ").zip";
++	const QString error = create(QDir(folder()).filePath(name), false, progress);
++	if (error.isEmpty()) {
++		removeOldBackups();
++	} else {
++		blog(LOG_WARNING, "[backup] Automatic backup failed: %s", QT_TO_UTF8(error));
++	}
++	return error;
++}
++
++QString StudioBackup::read(const QString &path, Info &info)
++{
++	ZipReader zip(path);
++	if (!zip.open()) {
++		return QTStr("StudioBackup.Unreadable");
++	}
++	const QJsonObject index = QJsonDocument::fromJson(zip.text(kIndex)).object();
++	const int format = index["format"].toInt();
++	if (format < 1) {
++		return QTStr("StudioBackup.Unreadable");
++	}
++	if (format > kFormat) {
++		return QTStr("StudioBackup.TooNew");
++	}
++	info.created = QDateTime::fromString(index["created"].toString(), Qt::ISODate);
++	info.version = index["version"].toString();
++	info.media = index["withMedia"].toBool();
++	return {};
++}
++
++QString StudioBackup::prepare(const QString &path, Progress &progress)
++{
++	Info info;
++	const QString unreadable = read(path, info);
++	if (!unreadable.isEmpty()) {
++		return unreadable;
++	}
++	ZipReader zip(path);
++	if (!zip.open()) {
++		return QTStr("StudioBackup.Unreadable");
++	}
++
++	QDir target(configFolder(kPrepared));
++	target.removeRecursively();
++	if (!QDir().mkpath(target.path())) {
++		return QTStr("StudioBackup.CannotWrite");
++	}
++
++	const QStringList names = zip.names();
++	QHash<QString, QByteArray> configs;
++	for (const QString &name : names) {
++		if (!name.startsWith(kConfig)) {
++			continue;
++		}
++		const QString file = name.mid(kConfig.size());
++		static const QStringList allowed = {"basic", "plugin_config", "plugin_manager", "themes",
++						    "stream-reports"};
++		const bool top = file == "user.ini" || file == "global.ini";
++		if (!ZipReader::safe(file) || (!top && !allowed.contains(file.section('/', 0, 0))) ||
++		    (file.startsWith("plugin_config/") && kSkippedPlugins.contains(file.section('/', 1, 1)))) {
++			continue;
++		}
++		const QByteArray data = zip.text(name);
++		if (data.isEmpty() && zip.size(name) > 0) {
++			target.removeRecursively();
++			return QTStr("StudioBackup.Damaged");
++		}
++		configs.insert(file, data);
++	}
++
++	/* What is still where it was stays there, everything else comes out of the backup */
++	const QString media = configFolder("backup-media/" + info.created.toString("yyyy-MM-dd HH-mm-ss"));
++	QHash<QString, QString> moved;
++	QStringList wanted;
++	const QJsonObject index = QJsonDocument::fromJson(zip.text(kIndex)).object();
++	for (const QJsonValue &value : index["media"].toArray()) {
++		const QString reference = value["path"].toString();
++		const QString name = value["name"].toString();
++		const bool folder = value["folder"].toBool();
++		if (QFileInfo::exists(localFile(reference)) || !name.startsWith(kMedia) ||
++		    !ZipReader::safe(folder ? name.chopped(1) : name) || (!folder && !zip.has(name))) {
++			continue;
++		}
++		QString now = QDir(media).filePath(name.mid(kMedia.size()));
++		if (folder) {
++			now.chop(1);
++		}
++		moved[reference] = reference.startsWith("file:///") ? QUrl::fromLocalFile(now).toString() : now;
++		const QString prefix = name.section('/', 0, 1) + "/";
++		for (const QString &other : names) {
++			if (other.startsWith(prefix) && !wanted.contains(other)) {
++				wanted << other;
++			}
++		}
++	}
++
++	qint64 total = 0;
++	qint64 done = 0;
++	for (const QString &name : wanted) {
++		total += zip.size(name);
++	}
++	for (const QString &name : wanted) {
++		if (!ZipReader::safe(name)) {
++			continue;
++		}
++		const QString file = QDir(media).filePath(name.mid(kMedia.size()));
++		QDir().mkpath(QFileInfo(file).path());
++		QSaveFile out(file);
++		const bool complete = out.open(QIODevice::WriteOnly) &&
++				      zip.read(name, [&](const QByteArray &chunk) {
++					      done += chunk.size();
++					      progress.percent = int(done * 100 / qMax<qint64>(1, total));
++					      return !progress.cancelled && out.write(chunk) == chunk.size();
++				      }) &&
++				      out.commit();
++		if (progress.cancelled) {
++			break;
++		}
++		if (!complete) {
++			progress.skipped << name.section('/', 2);
++		}
++	}
++
++	bool written = !progress.cancelled;
++	for (auto it = configs.begin(); written && it != configs.end(); ++it) {
++		if (!moved.isEmpty() && it.key().startsWith("basic/scenes/")) {
++			const QJsonDocument scenes = QJsonDocument::fromJson(it.value());
++			if (scenes.isObject()) {
++				it.value() = QJsonDocument(replaceFiles(scenes.object(), moved).toObject()).toJson();
++			}
++		}
++		written = writeFile(target.filePath("config/" + it.key()), it.value());
++	}
++	/* Only complete once this file is there */
++	written = written && writeFile(target.filePath(kReady), "1");
++	if (!written) {
++		target.removeRecursively();
++		return progress.cancelled ? QString() : QTStr("StudioBackup.CannotWrite");
++	}
++	blog(LOG_INFO, "[backup] Prepared %d files, %d media files", int(configs.size()), int(wanted.size()));
++	return {};
++}
++
++void StudioBackup::finishPrepared()
++{
++	QDir prepared(configFolder(kPrepared));
++	if (!prepared.exists()) {
++		return;
++	}
++	if (prepared.exists(kReady)) {
++		const QDir source(prepared.filePath("config"));
++		int failed = 0;
++		QDirIterator it(source.path(), QDir::Files | QDir::Hidden, QDirIterator::Subdirectories);
++		while (it.hasNext()) {
++			const QString name = source.relativeFilePath(it.next());
++			const QString target = configFolder(name);
++			QByteArray data = readFile(it.filePath());
++			if (name.endsWith(".ini", Qt::CaseInsensitive)) {
++				data = mergeIni(data, readFile(target));
++			} else if (name.endsWith("/service.json") && QFile::exists(target)) {
++				/* Contains the stream key of this computer */
++				continue;
++			}
++			failed += writeFile(target, data) ? 0 : 1;
++		}
++		blog(LOG_INFO, "[backup] Backup loaded, %d files failed", failed);
++	}
++	prepared.removeRecursively();
++}
+diff --git a/frontend/utility/StudioBackup.hpp b/frontend/utility/StudioBackup.hpp
+new file mode 100644
+index 0000000..1715686
+--- /dev/null
++++ b/frontend/utility/StudioBackup.hpp
+@@ -0,0 +1,36 @@
++#pragma once
++
++#include <QDateTime>
++#include <QString>
++#include <QStringList>
++
++#include <atomic>
++
++/* Saves scenes, filters, profiles and settings in one zip file and brings them back. Stream keys and logins are never
++ * part of it: whoever gets such a file must not be able to go live on the channel. */
++namespace StudioBackup {
++struct Progress {
++	std::atomic<int> percent = 0;
++	std::atomic<bool> cancelled = false;
++	/* Files that did not fit or could not be read */
++	QStringList skipped;
++};
++
++struct Info {
++	QDateTime created;
++	QString version;
++	bool media = false;
++};
++
++/* Where the automatic backups are */
++QString folder();
++
++/* Return an error message, empty when successful */
++QString create(const QString &path, bool media, Progress &progress);
++QString createAutomatic(const QString &reason);
++QString read(const QString &path, Info &info);
++
++/* The files are in use until the program has ended, so loading has two parts */
++QString prepare(const QString &path, Progress &progress);
++void finishPrepared();
++} // namespace StudioBackup
 diff --git a/frontend/utility/StudioElevation.cpp b/frontend/utility/StudioElevation.cpp
 new file mode 100644
 index 0000000..bfed9d4
@@ -26897,12 +29119,13 @@ index 0000000..a9ddf9f
 +void MigrateStudioConfig();
 diff --git a/frontend/utility/StudioUpdater.cpp b/frontend/utility/StudioUpdater.cpp
 new file mode 100644
-index 0000000..4ca1ab9
+index 0000000..484d9b4
 --- /dev/null
 +++ b/frontend/utility/StudioUpdater.cpp
-@@ -0,0 +1,397 @@
+@@ -0,0 +1,402 @@
 +#include "StudioUpdater.hpp"
 +#include "RemoteTextThread.hpp"
++#include "StudioBackup.hpp"
 +
 +#include <OBSApp.hpp>
 +#include <widgets/OBSBasic.hpp>
@@ -27252,6 +29475,10 @@ index 0000000..4ca1ab9
 +		fail(QTStr("StudioUpdater.UnpackFailed"));
 +		return;
 +	}
++
++	/* An update should still be possible when the disk is too full for a backup */
++	main->SaveForBackup();
++	StudioBackup::createAutomatic(QTStr("StudioBackup.Reason.Update").arg(STUDIO_VERSION));
 +
 +	/* Run a copy, since the installed one is about to be replaced */
 +	std::string source;
@@ -28117,7 +30344,7 @@ index 049a8b8..60f5ba5 100644
  		name << " (" << Str("TitleBar.SafeMode") << ")";
  	}
 diff --git a/frontend/widgets/OBSBasic.hpp b/frontend/widgets/OBSBasic.hpp
-index 571de9f..23fc173 100644
+index 571de9f..7581fe5 100644
 --- a/frontend/widgets/OBSBasic.hpp
 +++ b/frontend/widgets/OBSBasic.hpp
 @@ -185,6 +185,8 @@ static inline void ClearProcessPriority()
@@ -28146,7 +30373,7 @@ index 571de9f..23fc173 100644
  
  	/* -------------------------------------
  	 * MARK: - OBSBasic_Clipboard
-@@ -1618,6 +1625,24 @@ private:
+@@ -1618,6 +1625,39 @@ private:
  	QScopedPointer<QThread> introCheckThread;
  
  	void TimedCheckForUpdates();
@@ -28167,6 +30394,21 @@ index 571de9f..23fc173 100644
 +	void SetupVirtualCamera();
 +	void ToggleGpuPriority(bool enabled);
 +	void ArrangeStudioDocks();
++	void CreateBackup();
++	void LoadBackup();
++	void SetupMicrophone();
++	void OpenStudioSearch();
++	void ShowSetting(const QString &name);
++	void ShowMenuEntry(const QList<QAction *> &path);
++	void ShowFilter(const QString &id);
++
++	/* Name of the setting that is shown when the settings open */
++	QString settingsTarget;
++
++public:
++	void SaveForBackup();
++
++private:
 +	void ApplyStudioLayoutOnce();
  	void CheckForUpdates(bool manualUpdate);
  
@@ -28428,7 +30670,7 @@ index db487ff..7ef0327 100644
  	activateWindow();
  }
 diff --git a/frontend/widgets/OBSBasic_MainControls.cpp b/frontend/widgets/OBSBasic_MainControls.cpp
-index 97db563..1d9b9d1 100644
+index 97db563..bae3167 100644
 --- a/frontend/widgets/OBSBasic_MainControls.cpp
 +++ b/frontend/widgets/OBSBasic_MainControls.cpp
 @@ -18,6 +18,8 @@
@@ -28440,7 +30682,18 @@ index 97db563..1d9b9d1 100644
  #include "OBSBasicStats.hpp"
  
  #include <dialogs/LogUploadDialog.hpp>
-@@ -311,7 +313,7 @@ void OBSBasic::UploadLog(const char *subdir, const char *file, const LogUploadTy
+@@ -215,6 +217,10 @@ void OBSBasic::on_action_Settings_triggered()
+ 
+ 	{
+ 		OBSBasicSettings settings(this);
++		if (!settingsTarget.isEmpty()) {
++			settings.ShowSetting(settingsTarget);
++			settingsTarget.clear();
++		}
+ 		settings.exec();
+ 	}
+ 
+@@ -311,7 +317,7 @@ void OBSBasic::UploadLog(const char *subdir, const char *file, const LogUploadTy
  void OBSBasic::on_actionShowLogs_triggered()
  {
  	char logDir[512];
@@ -28449,7 +30702,7 @@ index 97db563..1d9b9d1 100644
  		return;
  	}
  
-@@ -371,7 +373,7 @@ void OBSBasic::on_actionUploadLastCrashLog_triggered()
+@@ -371,7 +377,7 @@ void OBSBasic::on_actionUploadLastCrashLog_triggered()
  
  void OBSBasic::on_actionCheckForUpdates_triggered()
  {
@@ -28458,7 +30711,7 @@ index 97db563..1d9b9d1 100644
  }
  
  void OBSBasic::on_actionRepair_triggered()
-@@ -462,7 +464,7 @@ void OBSBasic::on_actionReleaseNotes_triggered()
+@@ -462,7 +468,7 @@ void OBSBasic::on_actionReleaseNotes_triggered()
  
  void OBSBasic::on_actionShowSettingsFolder_triggered()
  {
@@ -28467,7 +30720,7 @@ index 97db563..1d9b9d1 100644
  	const QString userConfigLocation = QString::fromStdString(userConfigPath);
  
  	QDesktopServices::openUrl(QUrl::fromLocalFile(userConfigLocation));
-@@ -531,11 +533,11 @@ void OBSBasic::on_resetUI_triggered()
+@@ -531,11 +537,11 @@ void OBSBasic::on_resetUI_triggered()
  	ui->toggleListboxToolbars->setChecked(true);
  	ui->toggleContextBar->setChecked(true);
  	ui->toggleSourceIcons->setChecked(true);
@@ -28547,18 +30800,239 @@ index bd6deb5..07fae10 100644
  	streamingStopping = false;
  	OnEvent(OBS_FRONTEND_EVENT_STREAMING_STOPPED);
  
+diff --git a/frontend/widgets/OBSBasic_StudioBackup.cpp b/frontend/widgets/OBSBasic_StudioBackup.cpp
+new file mode 100644
+index 0000000..5940a9f
+--- /dev/null
++++ b/frontend/widgets/OBSBasic_StudioBackup.cpp
+@@ -0,0 +1,211 @@
++#include "OBSBasic.hpp"
++
++#include <utility/StudioBackup.hpp>
++
++#include <qt-wrappers.hpp>
++
++#include <QCheckBox>
++#include <QDateTime>
++#include <QDialogButtonBox>
++#include <QDir>
++#include <QEventLoop>
++#include <QFileDialog>
++#include <QLabel>
++#include <QListWidget>
++#include <QLocale>
++#include <QMessageBox>
++#include <QProgressDialog>
++#include <QPushButton>
++#include <QStandardPaths>
++#include <QThread>
++#include <QTimer>
++#include <QVBoxLayout>
++
++#include <functional>
++#include <memory>
++
++extern bool restart;
++
++namespace {
++/* Copying videos can take minutes, the window must not freeze meanwhile */
++QString runWithProgress(QWidget *parent, const QString &text, StudioBackup::Progress &progress,
++			const std::function<QString()> &work)
++{
++	QString error;
++	QProgressDialog dialog(text, QTStr("Cancel"), 0, 100, parent);
++	dialog.setWindowTitle(QTStr("StudioBackup.Title"));
++	dialog.setWindowModality(Qt::ApplicationModal);
++	dialog.setAutoClose(false);
++	dialog.setAutoReset(false);
++	dialog.setMinimumDuration(400);
++	QObject::connect(&dialog, &QProgressDialog::canceled, &dialog, [&progress]() { progress.cancelled = true; });
++
++	QTimer timer;
++	QObject::connect(&timer, &QTimer::timeout, &dialog, [&]() {
++		if (!progress.cancelled) {
++			dialog.setValue(progress.percent);
++		}
++	});
++	timer.start(100);
++
++	QEventLoop loop;
++	std::unique_ptr<QThread> thread(QThread::create([&]() { error = work(); }));
++	QObject::connect(thread.get(), &QThread::finished, &loop, &QEventLoop::quit);
++	thread->start();
++	loop.exec();
++	thread->wait();
++	return error;
++}
++} // namespace
++
++/* What is on the screen has to be in the files before they are copied */
++void OBSBasic::SaveForBackup()
++{
++	SaveProjectNow();
++	activeConfiguration.SaveSafe("tmp");
++	config_save_safe(App()->GetUserConfig(), "tmp", nullptr);
++}
++
++void OBSBasic::CreateBackup()
++{
++	QDialog dialog(this);
++	dialog.setWindowTitle(QTStr("StudioBackup.Create.Title"));
++	dialog.setMinimumWidth(520);
++	QVBoxLayout *layout = new QVBoxLayout(&dialog);
++	layout->setSpacing(12);
++	QLabel *text = new QLabel(QTStr("StudioBackup.Create.Text"), &dialog);
++	text->setWordWrap(true);
++	QCheckBox *media = new QCheckBox(QTStr("StudioBackup.Create.Media"), &dialog);
++	media->setChecked(true);
++	QDialogButtonBox *buttons = new QDialogButtonBox(QDialogButtonBox::Cancel, &dialog);
++	QPushButton *save = buttons->addButton(QTStr("StudioBackup.Create.Save"), QDialogButtonBox::AcceptRole);
++	save->setDefault(true);
++	layout->addWidget(text);
++	layout->addWidget(media);
++	layout->addWidget(buttons);
++	connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
++	connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
++	if (dialog.exec() != QDialog::Accepted) {
++		return;
++	}
++
++	const QString name = "STREAMCORE Sicherung " + QDateTime::currentDateTime().toString("yyyy-MM-dd HH-mm") + ".zip";
++	const QString path = QFileDialog::getSaveFileName(
++		this, QTStr("StudioBackup.Create.Title"),
++		QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)).filePath(name), "ZIP (*.zip)");
++	if (path.isEmpty()) {
++		return;
++	}
++
++	SaveForBackup();
++	StudioBackup::Progress progress;
++	const bool withMedia = media->isChecked();
++	const QString error = runWithProgress(this, QTStr("StudioBackup.Saving"), progress, [&]() {
++		return StudioBackup::create(path, withMedia, progress);
++	});
++	if (progress.cancelled) {
++		return;
++	}
++	if (!error.isEmpty()) {
++		OBSMessageBox::warning(this, QTStr("StudioBackup.Title"), QTStr("StudioBackup.Failed").arg(error));
++		return;
++	}
++
++	QString done = QTStr("StudioBackup.Saved").arg(QDir::toNativeSeparators(path));
++	if (!progress.skipped.isEmpty()) {
++		done += "\n\n" + QTStr("StudioBackup.Skipped") + "\n" + progress.skipped.mid(0, 8).join("\n");
++	}
++	OBSMessageBox::information(this, QTStr("StudioBackup.Title"), done);
++}
++
++void OBSBasic::LoadBackup()
++{
++	if (Active()) {
++		OBSMessageBox::information(this, QTStr("StudioBackup.Title"), QTStr("StudioBackup.Active"));
++		return;
++	}
++
++	QDialog dialog(this);
++	dialog.setWindowTitle(QTStr("StudioBackup.Load.Title"));
++	dialog.setMinimumSize(560, 360);
++	QVBoxLayout *layout = new QVBoxLayout(&dialog);
++	layout->setSpacing(12);
++	QLabel *text = new QLabel(QTStr("StudioBackup.Load.Text"), &dialog);
++	text->setWordWrap(true);
++	QListWidget *list = new QListWidget(&dialog);
++	QDialogButtonBox *buttons = new QDialogButtonBox(QDialogButtonBox::Cancel, &dialog);
++	QPushButton *other = buttons->addButton(QTStr("StudioBackup.Load.Other"), QDialogButtonBox::ActionRole);
++	QPushButton *load = buttons->addButton(QTStr("StudioBackup.Load.Button"), QDialogButtonBox::AcceptRole);
++	load->setEnabled(false);
++	layout->addWidget(text);
++	layout->addWidget(list, 1);
++	layout->addWidget(buttons);
++
++	const QFileInfoList files =
++		QDir(StudioBackup::folder()).entryInfoList({"*.zip"}, QDir::Files, QDir::Name | QDir::Reversed);
++	for (const QFileInfo &file : files) {
++		QListWidgetItem *item = new QListWidgetItem(file.completeBaseName(), list);
++		item->setData(Qt::UserRole, file.filePath());
++	}
++	if (files.isEmpty()) {
++		QListWidgetItem *item = new QListWidgetItem(QTStr("StudioBackup.Load.None"), list);
++		item->setFlags(Qt::NoItemFlags);
++	}
++
++	QString path;
++	connect(list, &QListWidget::itemSelectionChanged, &dialog,
++		[&]() { load->setEnabled(!list->selectedItems().isEmpty()); });
++	connect(list, &QListWidget::itemDoubleClicked, &dialog, [&]() { load->click(); });
++	connect(other, &QPushButton::clicked, &dialog, [&]() {
++		path = QFileDialog::getOpenFileName(
++			&dialog, QTStr("StudioBackup.Load.Title"),
++			QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation), "ZIP (*.zip)");
++		if (!path.isEmpty()) {
++			dialog.accept();
++		}
++	});
++	connect(buttons, &QDialogButtonBox::accepted, &dialog, [&]() {
++		if (QListWidgetItem *item = list->currentItem()) {
++			path = item->data(Qt::UserRole).toString();
++			dialog.accept();
++		}
++	});
++	connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
++	if (dialog.exec() != QDialog::Accepted || path.isEmpty()) {
++		return;
++	}
++
++	StudioBackup::Info info;
++	const QString unreadable = StudioBackup::read(path, info);
++	if (!unreadable.isEmpty()) {
++		OBSMessageBox::warning(this, QTStr("StudioBackup.Title"), unreadable);
++		return;
++	}
++	const QString date = QLocale().toString(info.created, "dd.MM.yyyy, HH:mm");
++	if (OBSMessageBox::question(this, QTStr("StudioBackup.Load.Title"),
++				    QTStr("StudioBackup.Load.Confirm").arg(date, info.version)) != QMessageBox::Yes) {
++		return;
++	}
++
++	/* The way back, in case this was not the right one */
++	SaveForBackup();
++	const QString automatic = StudioBackup::createAutomatic(QTStr("StudioBackup.Reason.Load"));
++	if (!automatic.isEmpty()) {
++		OBSMessageBox::warning(this, QTStr("StudioBackup.Title"), QTStr("StudioBackup.Failed").arg(automatic));
++		return;
++	}
++
++	StudioBackup::Progress progress;
++	const QString error = runWithProgress(this, QTStr("StudioBackup.Loading"), progress,
++					      [&]() { return StudioBackup::prepare(path, progress); });
++	if (progress.cancelled) {
++		return;
++	}
++	if (!error.isEmpty()) {
++		OBSMessageBox::warning(this, QTStr("StudioBackup.Title"), QTStr("StudioBackup.Failed").arg(error));
++		return;
++	}
++
++	restart = true;
++	close();
++}
 diff --git a/frontend/widgets/OBSBasic_StudioLook.cpp b/frontend/widgets/OBSBasic_StudioLook.cpp
 new file mode 100644
-index 0000000..2f1b6fa
+index 0000000..e9bfae4
 --- /dev/null
 +++ b/frontend/widgets/OBSBasic_StudioLook.cpp
-@@ -0,0 +1,533 @@
+@@ -0,0 +1,650 @@
 +#include "OBSBasic.hpp"
 +
 +#include "StudioHeader.hpp"
++#include "StudioHighlight.hpp"
 +
 +#include <components/VolumeMeter.hpp>
 +#include <dialogs/BestSettings.hpp>
++#include <dialogs/MicSetup.hpp>
++#include <dialogs/OBSBasicFilters.hpp>
++#include <dialogs/StudioSearch.hpp>
 +#include <utility/BasicOutputHandler.hpp>
 +#include <utility/StreamReport.hpp>
 +#include <utility/StudioElevation.hpp>
@@ -28581,6 +31055,8 @@ index 0000000..2f1b6fa
 +#include <algorithm>
 +#include <chrono>
 +#include <cstdlib>
++#include <cstring>
++#include <functional>
 +#include <thread>
 +
 +#ifdef _WIN32
@@ -28637,6 +31113,31 @@ index 0000000..2f1b6fa
 +	});
 +	QAction *stinger = new QAction(QTStr("StudioStinger.Menu"), this);
 +	connect(stinger, &QAction::triggered, this, [this]() { AddTransition("studio_stinger"); });
++	QAction *microphone = new QAction(QTStr("MicSetup.Menu"), this);
++	connect(microphone, &QAction::triggered, this, &OBSBasic::SetupMicrophone);
++	microphone->setObjectName("studioMic");
++	ui->menuTools->addAction(microphone);
++
++	QAction *backupCreate = new QAction(QTStr("StudioBackup.Create.Menu"), this);
++	QAction *backupLoad = new QAction(QTStr("StudioBackup.Load.Menu"), this);
++	backupCreate->setObjectName("studioBackupCreate");
++	backupLoad->setObjectName("studioBackupLoad");
++	connect(backupCreate, &QAction::triggered, this, &OBSBasic::CreateBackup);
++	connect(backupLoad, &QAction::triggered, this, &OBSBasic::LoadBackup);
++	QAction *lastEntry = ui->actionE_xit;
++	ui->menu_File->insertAction(lastEntry, backupCreate);
++	ui->menu_File->insertAction(lastEntry, backupLoad);
++	ui->menu_File->insertSeparator(lastEntry);
++
++	/* Ctrl+F already fits a source to the screen */
++	QAction *search = new QAction(QTStr("StudioSearch.Menu"), this);
++	search->setObjectName("studioSearchMenu");
++	search->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_F));
++	connect(search, &QAction::triggered, this, &OBSBasic::OpenStudioSearch);
++	connect(header->searchButton, &QPushButton::clicked, search, &QAction::trigger);
++	QMenu *helpMenu = ui->menuBasic_MainMenu_Help;
++	helpMenu->insertAction(helpMenu->actions().value(0), search);
++
 +	best->setObjectName("studioBest");
 +	stinger->setObjectName("studioStinger");
 +	ui->menuTools->addAction(best);
@@ -28656,6 +31157,7 @@ index 0000000..2f1b6fa
 +	camera->setObjectName("studioCamera");
 +	if (StudioElevation::available()) {
 +		QAction *priority = ui->viewMenu->addAction(QTStr("StudioPriority.Menu"));
++		priority->setObjectName("studioPriority");
 +		priority->setCheckable(true);
 +		priority->setChecked(StudioElevation::enabled());
 +		connect(priority, &QAction::triggered, this, &OBSBasic::ToggleGpuPriority);
@@ -28664,6 +31166,7 @@ index 0000000..2f1b6fa
 +
 +	/* Saves CPU: preview and meters run slower, most of all while another program is in front */
 +	QAction *saver = ui->viewMenu->addAction(QTStr("StudioHeader.Saver"));
++	saver->setObjectName("studioSaver");
 +	saver->setCheckable(true);
 +	config_set_default_bool(App()->GetUserConfig(), "BasicWindow", "StudioSaver", true);
 +	saver->setChecked(config_get_bool(App()->GetUserConfig(), "BasicWindow", "StudioSaver"));
@@ -28889,6 +31392,7 @@ index 0000000..2f1b6fa
 +
 +	add(ui->autoConfigure);
 +	own("studioBest");
++	own("studioMic");
 +	add(ui->actionOpenPluginManager);
 +	own("studioStinger");
 +	own("studioTwitch");
@@ -28905,6 +31409,89 @@ index 0000000..2f1b6fa
 +	/* Entries of plugins that were installed later */
 +	for (QAction *action : left) {
 +		ui->menuTools->addAction(action);
++	}
++}
++
++void OBSBasic::SetupMicrophone()
++{
++	MicSetup(this).exec();
++}
++
++void OBSBasic::OpenStudioSearch()
++{
++	std::function<void()> open;
++	{
++		StudioSearch search(this);
++		search.addFilters([this](const QString &id) { ShowFilter(id); });
++		search.addMenus(ui->menubar, [this](const QList<QAction *> &path) { ShowMenuEntry(path); });
++		search.addSettings([this](const QString &name) { ShowSetting(name); });
++		search.exec();
++		open = search.result();
++	}
++	if (open) {
++		QTimer::singleShot(0, this, open);
++	}
++}
++
++void OBSBasic::ShowSetting(const QString &name)
++{
++	settingsTarget = name;
++	on_action_Settings_triggered();
++}
++
++/* Opens the menu with the entry selected, clicking it is up to the user */
++void OBSBasic::ShowMenuEntry(const QList<QAction *> &path)
++{
++	ui->menubar->setActiveAction(path[0]);
++	for (qsizetype i = 1; i < path.size(); i++) {
++		QPointer<QMenu> menu = path[i - 1]->menu();
++		QPointer<QAction> action = path[i];
++		QTimer::singleShot(int(i) * 150, this, [menu, action]() {
++			if (menu && action) {
++				menu->setActiveAction(action);
++			}
++		});
++	}
++}
++
++/* Opens the filters of the chosen source and shows the button that adds one */
++void OBSBasic::ShowFilter(const QString &id)
++{
++	const uint32_t flags = obs_get_source_output_flags(QT_TO_UTF8(id));
++	const uint32_t needed = flags & (OBS_SOURCE_AUDIO | OBS_SOURCE_VIDEO);
++	const QString name = QT_UTF8(obs_source_get_display_name(QT_TO_UTF8(id)));
++
++	OBSSource source;
++	if (OBSSceneItem item = GetCurrentSceneItem()) {
++		source = obs_sceneitem_get_source(item);
++		if (!(obs_source_get_output_flags(source) & needed)) {
++			source = nullptr;
++		}
++	}
++	/* Microphones are usually not in the list of sources */
++	if (!source && (needed & OBS_SOURCE_AUDIO)) {
++		const std::vector<OBSSource> microphones = MicSetup::findMicrophones();
++		if (!microphones.empty()) {
++			source = microphones[0];
++		}
++	}
++	if (!source) {
++		OBSMessageBox::information(this, QTStr("StudioSearch.Title"),
++					   QTStr("StudioSearch.ChooseSource").arg(name));
++		return;
++	}
++
++	OpenFilters(source);
++	if (!filters) {
++		return;
++	}
++	for (const char *button : {"addEffectFilter", "addAsyncFilter"}) {
++		QPushButton *add = filters->findChild<QPushButton *>(button);
++		const bool audio = (needed & OBS_SOURCE_AUDIO) || (flags & OBS_SOURCE_ASYNC);
++		if (add && audio == (strcmp(button, "addAsyncFilter") == 0)) {
++			add->setToolTip(name);
++			StudioHighlight::show(add);
++		}
 +	}
 +}
 +
@@ -29125,10 +31712,10 @@ index bd34efb..176a133 100644
  	for (OBSSource &tr : defaultTransitions) {
 diff --git a/frontend/widgets/StudioHeader.cpp b/frontend/widgets/StudioHeader.cpp
 new file mode 100644
-index 0000000..9153b16
+index 0000000..da97703
 --- /dev/null
 +++ b/frontend/widgets/StudioHeader.cpp
-@@ -0,0 +1,282 @@
+@@ -0,0 +1,303 @@
 +#include "StudioHeader.hpp"
 +
 +#include <OBSApp.hpp>
@@ -29149,6 +31736,19 @@ index 0000000..9153b16
 +constexpr int kLineHeight = 4;
 +const QColor kCyan(0x19, 0xD3, 0xF3);
 +const QColor kMagenta(0xFF, 0x2E, 0x9A);
++
++QPixmap searchIcon(qreal ratio)
++{
++	QPixmap pixmap(QSize(18, 18) * ratio);
++	pixmap.setDevicePixelRatio(ratio);
++	pixmap.fill(Qt::transparent);
++	QPainter painter(&pixmap);
++	painter.setRenderHint(QPainter::Antialiasing);
++	painter.setPen(QPen(kCyan, 2.2, Qt::SolidLine, Qt::RoundCap));
++	painter.drawEllipse(QRectF(2, 2, 10, 10));
++	painter.drawLine(QPointF(11, 11), QPointF(16, 16));
++	return pixmap;
++}
 +} // namespace
 +
 +StudioHeader::StudioHeader(QMenuBar *menuBar, QWidget *parent) : QWidget(parent)
@@ -29170,6 +31770,13 @@ index 0000000..9153b16
 +	status = new QLabel(this);
 +	status->setObjectName("studioStatus");
 +	status->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
++
++	searchButton = new QPushButton(this);
++	searchButton->setObjectName("studioSearch");
++	searchButton->setToolTip(QTStr("StudioSearch.Tooltip"));
++	searchButton->setAccessibleName(QTStr("StudioSearch.Title"));
++	searchButton->setIcon(searchIcon(ratio));
++	searchButton->setIconSize(QSize(18, 18));
 +
 +	recordButton = new QPushButton(this);
 +	recordButton->setObjectName("studioRecord");
@@ -29211,6 +31818,7 @@ index 0000000..9153b16
 +	layout->addWidget(wordmark);
 +	layout->addWidget(menuBar);
 +	layout->addStretch(1);
++	layout->addWidget(searchButton);
 +	layout->addWidget(stats);
 +	layout->addWidget(status);
 +	layout->addWidget(recordButton);
@@ -29413,10 +32021,10 @@ index 0000000..9153b16
 +}
 diff --git a/frontend/widgets/StudioHeader.hpp b/frontend/widgets/StudioHeader.hpp
 new file mode 100644
-index 0000000..2330487
+index 0000000..eecea27
 --- /dev/null
 +++ b/frontend/widgets/StudioHeader.hpp
-@@ -0,0 +1,58 @@
+@@ -0,0 +1,59 @@
 +#pragma once
 +
 +#include <QWidget>
@@ -29452,6 +32060,7 @@ index 0000000..2330487
 +	void resizeEvent(QResizeEvent *event) override;
 +
 +public:
++	QPushButton *searchButton;
 +	QPushButton *streamButton = nullptr;
 +	QPushButton *recordButton = nullptr;
 +
@@ -29474,6 +32083,158 @@ index 0000000..2330487
 +
 +signals:
 +	void liveChanged(bool live);
++};
+diff --git a/frontend/widgets/StudioHighlight.cpp b/frontend/widgets/StudioHighlight.cpp
+new file mode 100644
+index 0000000..45e00ef
+--- /dev/null
++++ b/frontend/widgets/StudioHighlight.cpp
+@@ -0,0 +1,119 @@
++#include "StudioHighlight.hpp"
++
++#include <QFormLayout>
++#include <QLabel>
++#include <QPainter>
++#include <QScrollArea>
++#include <QStackedWidget>
++#include <QTabWidget>
++#include <QTimer>
++#include <QTimerEvent>
++
++#include <cmath>
++
++namespace {
++constexpr int kInterval = 40;
++constexpr int kDuration = 2600;
++constexpr int kMargin = 5;
++
++/* A label alone would be a small target, the field next to it is what the user looks for */
++QRect areaOf(QWidget *target)
++{
++	QRect area = target->rect();
++	QWidget *parent = target->parentWidget();
++	if (!qobject_cast<QLabel *>(target) || !parent) {
++		return area;
++	}
++	for (QFormLayout *form : parent->findChildren<QFormLayout *>()) {
++		int row = -1;
++		QFormLayout::ItemRole role;
++		form->getWidgetPosition(target, &row, &role);
++		QLayoutItem *field = row >= 0 ? form->itemAt(row, QFormLayout::FieldRole) : nullptr;
++		if (field) {
++			area |= field->geometry().translated(-target->pos());
++			break;
++		}
++	}
++	return area;
++}
++} // namespace
++
++StudioHighlight::StudioHighlight(QWidget *target_, QWidget *window) : QWidget(window), target(target_)
++{
++	setAttribute(Qt::WA_TransparentForMouseEvents);
++	setAttribute(Qt::WA_NoSystemBackground);
++	setAttribute(Qt::WA_DeleteOnClose);
++	setFocusPolicy(Qt::NoFocus);
++	follow();
++	raise();
++	QWidget::show();
++	startTimer(kInterval);
++}
++
++void StudioHighlight::follow()
++{
++	const QRect area = areaOf(target);
++	const QPoint corner = target->mapTo(parentWidget(), area.topLeft());
++	setGeometry(QRect(corner, area.size()).adjusted(-kMargin, -kMargin, kMargin, kMargin));
++}
++
++void StudioHighlight::timerEvent(QTimerEvent *)
++{
++	age += kInterval;
++	if (!target || !target->isVisible() || age > kDuration) {
++		close();
++		return;
++	}
++	follow();
++	update();
++}
++
++void StudioHighlight::paintEvent(QPaintEvent *)
++{
++	QPainter painter(this);
++	painter.setRenderHint(QPainter::Antialiasing);
++	const double pulse = 0.5 + 0.5 * std::cos(age * 2.0 * 3.14159265 / 650.0);
++	const double fade = qMin(1.0, (kDuration - age) / 500.0);
++	const double strength = qBound(0.0, (0.45 + 0.55 * pulse) * fade, 1.0);
++	QColor line(0x19, 0xD3, 0xF3);
++	QColor fill = line;
++	line.setAlphaF(float(strength));
++	fill.setAlphaF(float(strength * 0.16));
++	painter.setPen(QPen(line, 2.5));
++	painter.setBrush(fill);
++	painter.drawRoundedRect(QRectF(rect()).adjusted(1.5, 1.5, -1.5, -1.5), 7, 7);
++}
++
++void StudioHighlight::show(QWidget *target)
++{
++	if (!target) {
++		return;
++	}
++
++	for (QWidget *child = target, *parent = target->parentWidget(); parent && !child->isWindow();
++	     child = parent, parent = parent->parentWidget()) {
++		QTabWidget *tabs = qobject_cast<QTabWidget *>(parent->parentWidget());
++		if (qobject_cast<QStackedWidget *>(parent) && tabs) {
++			tabs->setCurrentWidget(child);
++		}
++	}
++
++	/* The page needs its final size first */
++	QPointer<QWidget> guarded = target;
++	QTimer::singleShot(150, target, [guarded]() {
++		QWidget *visible = guarded;
++		/* Some settings only appear when another one is chosen, then their group is shown */
++		while (visible && !visible->isVisible() && !visible->isWindow()) {
++			visible = visible->parentWidget();
++		}
++		if (!visible || visible->isWindow() || qobject_cast<QStackedWidget *>(visible)) {
++			return;
++		}
++		for (QWidget *parent = visible->parentWidget(); parent; parent = parent->parentWidget()) {
++			if (QScrollArea *area = qobject_cast<QScrollArea *>(parent)) {
++				area->ensureWidgetVisible(visible, 40, 120);
++			}
++		}
++		new StudioHighlight(visible, visible->window());
++	});
++}
+diff --git a/frontend/widgets/StudioHighlight.hpp b/frontend/widgets/StudioHighlight.hpp
+new file mode 100644
+index 0000000..e6a80f7
+--- /dev/null
++++ b/frontend/widgets/StudioHighlight.hpp
+@@ -0,0 +1,21 @@
++#pragma once
++
++#include <QPointer>
++#include <QWidget>
++
++/* A glowing frame around a part of a window that disappears again by itself */
++class StudioHighlight : public QWidget {
++	QPointer<QWidget> target;
++	int age = 0;
++
++	StudioHighlight(QWidget *target, QWidget *window);
++	void follow();
++
++protected:
++	void paintEvent(QPaintEvent *event) override;
++	void timerEvent(QTimerEvent *event) override;
++
++public:
++	/* Opens tabs and scrolls until the widget can be seen */
++	static void show(QWidget *target);
 +};
 diff --git a/libobs-d3d11/CMakeLists.txt b/libobs-d3d11/CMakeLists.txt
 index 5889e85..6d47585 100644
@@ -67652,16 +70413,17 @@ index cf7314b..f0faa52 100644
 +HdrUnsupported="STREAMCORE STUDIO does not support using x264 with Rec. 2100."
 diff --git a/plugins/studio-motion/CMakeLists.txt b/plugins/studio-motion/CMakeLists.txt
 new file mode 100644
-index 0000000..e9af342
+index 0000000..74d70b0
 --- /dev/null
 +++ b/plugins/studio-motion/CMakeLists.txt
-@@ -0,0 +1,15 @@
+@@ -0,0 +1,16 @@
 +cmake_minimum_required(VERSION 3.28...3.30)
 +
 +add_library(studio-motion MODULE)
 +add_library(OBS::studio-motion ALIAS studio-motion)
 +
-+target_sources(studio-motion PRIVATE camera-filter.c logo-stinger.c motion-source.c studio-motion.c)
++target_sources(studio-motion PRIVATE camera-filter.c logo-stinger.c motion-source.c scream-filter.c shape-filter.c
++                                     studio-motion.c)
 +
 +target_link_libraries(studio-motion PRIVATE OBS::libobs)
 +
@@ -68383,10 +71145,10 @@ index 0000000..d71ca38
 +}
 diff --git a/plugins/studio-motion/data/locale/de-DE.ini b/plugins/studio-motion/data/locale/de-DE.ini
 new file mode 100644
-index 0000000..b49ba9a
+index 0000000..cd56fcd
 --- /dev/null
 +++ b/plugins/studio-motion/data/locale/de-DE.ini
-@@ -0,0 +1,82 @@
+@@ -0,0 +1,100 @@
 +AnimatedText="Animierter Text"
 +AnimatedLogo="Animiertes Logo"
 +Stinger="Eigener Stinger"
@@ -68469,12 +71231,30 @@ index 0000000..b49ba9a
 +Camera.PositionX="Links / rechts"
 +Camera.PositionY="Hoch / runter"
 +Camera.Mirror="Spiegeln"
++Shape="Form"
++Shape.Circle="Kreis"
++Shape.Rounded="Runde Ecken"
++Shape.Hexagon="Sechseck"
++Shape.Slanted="Schräg"
++Shape.Diamond="Raute"
++Shape.Size="Größe"
++Shape.Rotation="Drehung"
++Shape.Rounding="Ecken abrunden"
++Shape.Softness="Weiche Kante"
++Shape.Border="Rand"
++Shape.BorderWidth="Dicke"
++Shape.Glow="Leuchten"
++Shape.Gradient="Farbverlauf"
++Shape.Angle="Richtung des Verlaufs"
++Scream="Schrei-Schutz"
++Scream.Limit="So laut darfst du höchstens sein"
++Scream.Limit.Help="Je weiter links, desto leiser werden Schreie. Normales Reden bleibt gleich. Der Filter gehört ganz nach unten in die Liste."
 diff --git a/plugins/studio-motion/data/locale/en-US.ini b/plugins/studio-motion/data/locale/en-US.ini
 new file mode 100644
-index 0000000..21c0d98
+index 0000000..9782978
 --- /dev/null
 +++ b/plugins/studio-motion/data/locale/en-US.ini
-@@ -0,0 +1,82 @@
+@@ -0,0 +1,100 @@
 +AnimatedText="Animated Text"
 +AnimatedLogo="Animated Logo"
 +Stinger="Custom Stinger"
@@ -68557,6 +71337,24 @@ index 0000000..21c0d98
 +Camera.PositionX="Left / Right"
 +Camera.PositionY="Up / Down"
 +Camera.Mirror="Mirror"
++Shape="Shape"
++Shape.Circle="Circle"
++Shape.Rounded="Rounded Corners"
++Shape.Hexagon="Hexagon"
++Shape.Slanted="Slanted"
++Shape.Diamond="Diamond"
++Shape.Size="Size"
++Shape.Rotation="Rotation"
++Shape.Rounding="Round Corners"
++Shape.Softness="Soft Edge"
++Shape.Border="Border"
++Shape.BorderWidth="Width"
++Shape.Glow="Glow"
++Shape.Gradient="Gradient"
++Shape.Angle="Gradient Direction"
++Scream="Scream Guard"
++Scream.Limit="Loudest You May Get"
++Scream.Limit.Help="The further left, the quieter screams get. Normal speech stays the same. This filter belongs at the bottom of the list."
 diff --git a/plugins/studio-motion/data/logo.png b/plugins/studio-motion/data/logo.png
 new file mode 100644
 index 0000000000000000000000000000000000000000..77d355fac5aefad6fe9ee32db7c7a88fa81f0327
@@ -74016,6 +76814,128 @@ index 0000000..5052747
 +		pixel_shader  = PSMotion(f_in);
 +	}
 +}
+diff --git a/plugins/studio-motion/data/shape.effect b/plugins/studio-motion/data/shape.effect
+new file mode 100644
+index 0000000..ee0c68b
+--- /dev/null
++++ b/plugins/studio-motion/data/shape.effect
+@@ -0,0 +1,116 @@
++uniform float4x4 ViewProj;
++uniform texture2d image;
++uniform float2 frame;
++uniform float2 center;
++uniform float2 half_size;
++uniform float2 turn;
++uniform float2 direction;
++uniform float kind;
++uniform float rounding;
++uniform float softness;
++uniform float border;
++uniform float glow;
++uniform float reach;
++uniform float4 color_a;
++uniform float4 color_b;
++
++sampler_state samp {
++	Filter   = Linear;
++	AddressU = Clamp;
++	AddressV = Clamp;
++};
++
++struct VertData {
++	float2 uv  : TEXCOORD0;
++	float4 pos : POSITION;
++};
++
++struct FragData {
++	float2 uv  : TEXCOORD0;
++};
++
++VertData VSDefault(VertData v_in)
++{
++	VertData v;
++	v.uv  = v_in.uv;
++	v.pos = mul(float4(v_in.pos.xyz, 1.0), ViewProj);
++	return v;
++}
++
++float boxDistance(float2 p, float2 size)
++{
++	float2 d = abs(p) - size;
++	return length(max(d, float2(0.0, 0.0))) + min(max(d.x, d.y), 0.0);
++}
++
++float hexagonDistance(float2 p, float size)
++{
++	p = abs(p);
++	p -= 2.0 * min(dot(float2(-0.8660254, 0.5), p), 0.0) * float2(-0.8660254, 0.5);
++	p -= float2(clamp(p.x, -0.5773503 * size, 0.5773503 * size), size);
++	return length(p) * sign(p.y);
++}
++
++float slantedDistance(float2 p, float wide, float high, float skew)
++{
++	float2 e = float2(skew, high);
++	if (p.y < 0.0)
++		p = -p;
++	float2 w = p - e;
++	w.x -= clamp(w.x, -wide, wide);
++	float2 d = float2(dot(w, w), -w.y);
++	float s = p.x * e.y - p.y * e.x;
++	if (s < 0.0)
++		p = -p;
++	float2 v = p - float2(wide, 0.0);
++	v -= e * clamp(dot(v, e) / dot(e, e), -1.0, 1.0);
++	d = min(d, float2(dot(v, v), wide * high - abs(s)));
++	return sqrt(d.x) * sign(-d.y);
++}
++
++/* Pixels to the outline, negative inside */
++float outline(float2 p)
++{
++	float2 inner = max(half_size - rounding, float2(0.5, 0.5));
++	if (kind < 0.5)
++		return length(p) - half_size.x;
++	if (kind < 1.5)
++		return boxDistance(p, inner) - rounding;
++	if (kind < 2.5)
++		return hexagonDistance(p, inner.x) - rounding;
++	if (kind < 3.5) {
++		float skew = inner.y * 0.35;
++		return slantedDistance(p, max(inner.x - skew, 0.5), inner.y, -skew) - rounding;
++	}
++	float2 q = float2(p.x + p.y, p.y - p.x) * 0.7071068;
++	float side = max(half_size.x * 0.7071068 - rounding, 0.5);
++	return boxDistance(q, float2(side, side)) - rounding;
++}
++
++float4 PSDraw(FragData f_in) : TARGET
++{
++	float2 p = f_in.uv * frame - center;
++	p = float2(p.x * turn.x + p.y * turn.y, p.y * turn.x - p.x * turn.y);
++	float d = outline(p);
++
++	/* A soft edge fades inwards, so that it never leaves the border */
++	float inside = smoothstep(0.0, 1.0, saturate((0.5 - d) / softness));
++	float outer = saturate(border - d + 0.5) * step(0.001, border);
++	float ring = outer * saturate(0.5 + d);
++	float shine = glow * exp(-3.0 * max(d - border, 0.0) / reach) * (1.0 - outer) * saturate(0.5 + d);
++	shine *= saturate((reach * 1.6 - (d - border)) / (reach * 0.6));
++
++	float along = saturate(dot(p, direction) / (length(half_size) * 1.6) + 0.5);
++	float3 color = lerp(color_a.rgb, color_b.rgb, along);
++	float frame_alpha = saturate(ring + shine);
++	return image.Sample(samp, f_in.uv) * inside + float4(color * frame_alpha, frame_alpha);
++}
++
++technique Draw
++{
++	pass
++	{
++		vertex_shader = VSDefault(v_in);
++		pixel_shader  = PSDraw(f_in);
++	}
++}
 diff --git a/plugins/studio-motion/data/stinger.effect b/plugins/studio-motion/data/stinger.effect
 new file mode 100644
 index 0000000..c6cb384
@@ -75658,12 +78578,456 @@ index 0000000..48e4e9b
 +	.video_render = motion_render,
 +	.icon_type = OBS_ICON_TYPE_IMAGE,
 +};
+diff --git a/plugins/studio-motion/scream-filter.c b/plugins/studio-motion/scream-filter.c
+new file mode 100644
+index 0000000..89237f1
+--- /dev/null
++++ b/plugins/studio-motion/scream-filter.c
+@@ -0,0 +1,183 @@
++#include <obs-module.h>
++#include <util/threading.h>
++#include <util/platform.h>
++#include <media-io/audio-math.h>
++#include <math.h>
++
++/* The sound is held back this long, so that it is already quieter when a scream begins */
++#define AHEAD_MS 6
++#define RELEASE_MS 180.0f
++#define LOUDNESS_MS 40.0f
++/* A scream is as high as the peaks of a voice all the time and would still be far louder at the same peak */
++#define LOUDNESS_BELOW_PEAK_DB 8.0f
++
++struct scream {
++	obs_source_t *source;
++	volatile long limit; /* in hundredths of dB */
++
++	size_t channels;
++	size_t ahead;
++	float release;
++	float smooth;
++
++	float *delay[MAX_AUDIO_CHANNELS];
++	size_t position;
++
++	/* Smallest value of the last samples: indices and values that can still become the smallest */
++	float *low_values;
++	uint64_t *low_times;
++	size_t low_first;
++	size_t low_count;
++	uint64_t time;
++
++	/* Average over the same time, so that the volume never jumps */
++	float *gains;
++	double gain_sum;
++	float gain;
++	float loudness;
++};
++
++static const char *scream_name(void *unused)
++{
++	UNUSED_PARAMETER(unused);
++	return obs_module_text("Scream");
++}
++
++static void scream_update(void *data, obs_data_t *settings)
++{
++	struct scream *s = data;
++	os_atomic_set_long(&s->limit, lround(obs_data_get_double(settings, "limit") * 100.0));
++}
++
++static void scream_destroy(void *data)
++{
++	struct scream *s = data;
++	for (size_t i = 0; i < MAX_AUDIO_CHANNELS; i++)
++		bfree(s->delay[i]);
++	bfree(s->low_values);
++	bfree(s->low_times);
++	bfree(s->gains);
++	bfree(s);
++}
++
++static void *scream_create(obs_data_t *settings, obs_source_t *source)
++{
++	struct scream *s = bzalloc(sizeof(*s));
++	s->source = source;
++
++	const float rate = (float)audio_output_get_sample_rate(obs_get_audio());
++	s->channels = audio_output_get_channels(obs_get_audio());
++	s->ahead = (size_t)(rate * AHEAD_MS / 1000.0f);
++	s->release = 1.0f - expf(-1000.0f / (rate * RELEASE_MS));
++	s->smooth = 1.0f - expf(-1000.0f / (rate * LOUDNESS_MS));
++
++	for (size_t i = 0; i < s->channels; i++)
++		s->delay[i] = bzalloc(sizeof(float) * s->ahead);
++	s->low_values = bzalloc(sizeof(float) * (s->ahead + 1));
++	s->low_times = bzalloc(sizeof(uint64_t) * (s->ahead + 1));
++	s->gains = bmalloc(sizeof(float) * s->ahead);
++	for (size_t i = 0; i < s->ahead; i++)
++		s->gains[i] = 1.0f;
++	s->gain_sum = (double)s->ahead;
++	s->gain = 1.0f;
++
++	scream_update(s, settings);
++	return s;
++}
++
++static float lowest(struct scream *s, float value)
++{
++	const size_t size = s->ahead + 1;
++	while (s->low_count && s->low_values[(s->low_first + s->low_count - 1) % size] >= value)
++		s->low_count--;
++	if (s->low_count && s->low_times[s->low_first] + s->ahead < s->time) {
++		s->low_first = (s->low_first + 1) % size;
++		s->low_count--;
++	}
++	const size_t last = (s->low_first + s->low_count) % size;
++	s->low_values[last] = value;
++	s->low_times[last] = s->time++;
++	s->low_count++;
++	return s->low_values[s->low_first];
++}
++
++static struct obs_audio_data *scream_filter(void *data, struct obs_audio_data *audio)
++{
++	struct scream *s = data;
++	const float limit_db = (float)os_atomic_load_long(&s->limit) / 100.0f;
++	const float limit = db_to_mul(limit_db);
++	const float loudest = db_to_mul(limit_db - LOUDNESS_BELOW_PEAK_DB);
++	float **samples = (float **)audio->data;
++
++	for (uint32_t i = 0; i < audio->frames; i++) {
++		float peak = 0.0f, power = 0.0f;
++		for (size_t c = 0; c < s->channels; c++) {
++			if (!samples[c])
++				continue;
++			const float value = isfinite(samples[c][i]) ? fabsf(samples[c][i]) : 0.0f;
++			peak = value > peak ? value : peak;
++			power = value * value > power ? value * value : power;
++		}
++		s->loudness += (power - s->loudness) * s->smooth;
++
++		float wanted = peak > limit ? limit / peak : 1.0f;
++		const float loud = sqrtf(s->loudness);
++		if (loud > loudest && loudest / loud < wanted)
++			wanted = loudest / loud;
++
++		const float low = lowest(s, wanted);
++		s->gain = low < s->gain ? low : s->gain + (low - s->gain) * s->release;
++		s->gain_sum += (double)s->gain - (double)s->gains[s->position];
++		s->gains[s->position] = s->gain;
++		const float gain = (float)(s->gain_sum / (double)s->ahead);
++
++		for (size_t c = 0; c < s->channels; c++) {
++			if (!samples[c])
++				continue;
++			const float old = s->delay[c][s->position] * gain;
++			s->delay[c][s->position] = isfinite(samples[c][i]) ? samples[c][i] : 0.0f;
++			samples[c][i] = old > limit ? limit : old < -limit ? -limit : old;
++		}
++		s->position = (s->position + 1) % s->ahead;
++	}
++
++	/* Rounding errors would add up over a long stream */
++	double sum = 0.0;
++	for (size_t i = 0; i < s->ahead; i++)
++		sum += s->gains[i];
++	s->gain_sum = sum;
++
++	audio->timestamp -= (uint64_t)AHEAD_MS * 1000000;
++	return audio;
++}
++
++static obs_properties_t *scream_properties(void *data)
++{
++	obs_properties_t *props = obs_properties_create();
++	UNUSED_PARAMETER(data);
++
++	obs_property_t *p = obs_properties_add_float_slider(props, "limit", obs_module_text("Scream.Limit"), -24.0,
++							    -1.0, 0.5);
++	obs_property_float_set_suffix(p, " dB");
++	obs_property_set_long_description(p, obs_module_text("Scream.Limit.Help"));
++	obs_properties_add_text(props, "help", obs_module_text("Scream.Limit.Help"), OBS_TEXT_INFO);
++	return props;
++}
++
++static void scream_defaults(obs_data_t *settings)
++{
++	obs_data_set_default_double(settings, "limit", -6.0);
++}
++
++struct obs_source_info studio_scream = {
++	.id = "studio_scream",
++	.type = OBS_SOURCE_TYPE_FILTER,
++	.output_flags = OBS_SOURCE_AUDIO,
++	.get_name = scream_name,
++	.create = scream_create,
++	.destroy = scream_destroy,
++	.update = scream_update,
++	.get_defaults = scream_defaults,
++	.get_properties = scream_properties,
++	.filter_audio = scream_filter,
++};
+diff --git a/plugins/studio-motion/shape-filter.c b/plugins/studio-motion/shape-filter.c
+new file mode 100644
+index 0000000..f541f5b
+--- /dev/null
++++ b/plugins/studio-motion/shape-filter.c
+@@ -0,0 +1,249 @@
++#include <obs-module.h>
++#include <graphics/vec2.h>
++#include <graphics/vec4.h>
++#include <graphics/math-defs.h>
++#include <math.h>
++
++enum shape_type { SHAPE_CIRCLE, SHAPE_ROUNDED, SHAPE_HEXAGON, SHAPE_SLANTED, SHAPE_DIAMOND };
++
++struct shape {
++	obs_source_t *source;
++	gs_effect_t *effect;
++
++	int type;
++	float size;
++	struct vec2 position;
++	float rotation;
++	float rounding;
++	float softness;
++	bool border;
++	float border_width;
++	float glow;
++	struct vec4 color_a;
++	struct vec4 color_b;
++	float angle;
++};
++
++static const char *shape_name(void *unused)
++{
++	UNUSED_PARAMETER(unused);
++	return obs_module_text("Shape");
++}
++
++static float percent_of(obs_data_t *settings, const char *name)
++{
++	return (float)obs_data_get_int(settings, name) / 100.0f;
++}
++
++static void shape_update(void *data, obs_data_t *settings)
++{
++	struct shape *s = data;
++
++	s->type = (int)obs_data_get_int(settings, "shape");
++	s->size = percent_of(settings, "size");
++	vec2_set(&s->position, percent_of(settings, "position_x"), percent_of(settings, "position_y"));
++	s->rotation = RAD((float)obs_data_get_int(settings, "rotation"));
++	s->rounding = percent_of(settings, "rounding");
++	s->softness = percent_of(settings, "softness");
++	s->border = obs_data_get_bool(settings, "border");
++	s->border_width = (float)obs_data_get_int(settings, "border_width");
++	s->glow = percent_of(settings, "glow");
++	s->angle = RAD((float)obs_data_get_int(settings, "angle"));
++
++	const uint32_t color_a = (uint32_t)obs_data_get_int(settings, "color_a") | 0xFF000000;
++	const bool gradient = obs_data_get_bool(settings, "gradient");
++	const uint32_t color_b = (uint32_t)obs_data_get_int(settings, "color_b") | 0xFF000000;
++	vec4_from_rgba_srgb(&s->color_a, color_a);
++	vec4_from_rgba_srgb(&s->color_b, gradient ? color_b : color_a);
++}
++
++static void shape_destroy(void *data)
++{
++	struct shape *s = data;
++
++	obs_enter_graphics();
++	gs_effect_destroy(s->effect);
++	obs_leave_graphics();
++	bfree(s);
++}
++
++static void *shape_create(obs_data_t *settings, obs_source_t *source)
++{
++	struct shape *s = bzalloc(sizeof(*s));
++	s->source = source;
++
++	char *file = obs_module_file("shape.effect");
++	char *errors = NULL;
++	obs_enter_graphics();
++	s->effect = gs_effect_create_from_file(file, &errors);
++	obs_leave_graphics();
++	bfree(file);
++
++	if (!s->effect) {
++		blog(LOG_ERROR, "[studio-motion] shape.effect: %s", errors ? errors : "not found");
++		bfree(errors);
++		shape_destroy(s);
++		return NULL;
++	}
++	bfree(errors);
++
++	shape_update(s, settings);
++	return s;
++}
++
++static void set_float(struct shape *s, const char *name, float value)
++{
++	gs_effect_set_float(gs_effect_get_param_by_name(s->effect, name), value);
++}
++
++static void set_vec2(struct shape *s, const char *name, float x, float y)
++{
++	struct vec2 value;
++	vec2_set(&value, x, y);
++	gs_effect_set_vec2(gs_effect_get_param_by_name(s->effect, name), &value);
++}
++
++static void shape_render(void *data, gs_effect_t *unused)
++{
++	struct shape *s = data;
++	UNUSED_PARAMETER(unused);
++
++	obs_source_t *target = obs_filter_get_target(s->source);
++	const float cx = target ? (float)obs_source_get_base_width(target) : 0.0f;
++	const float cy = target ? (float)obs_source_get_base_height(target) : 0.0f;
++	if (cx < 1.0f || cy < 1.0f) {
++		obs_source_skip_video_filter(s->source);
++		return;
++	}
++
++	const enum gs_color_space spaces[] = {GS_CS_SRGB, GS_CS_SRGB_16F, GS_CS_709_EXTENDED};
++	const enum gs_color_space space = obs_source_get_color_space(target, OBS_COUNTOF(spaces), spaces);
++	if (!obs_source_process_filter_begin_with_color_space(s->source, gs_get_format_from_space(space), space,
++							      OBS_ALLOW_DIRECT_RENDERING))
++		return;
++
++	/* The sliders mean the same on a small and on a large picture */
++	const float unit = cy / 1080.0f;
++	const float border = s->border ? s->border_width * unit : 0.0f;
++	const float reach = s->border ? s->glow * 60.0f * unit : 0.0f;
++
++	/* Border and glow have to fit into the picture as well */
++	const float margin = border + reach * 1.6f + 1.0f;
++	const float shorter = cx < cy ? cx : cy;
++	float half_x = fmaxf((cx * 0.5f - margin) * s->size, 2.0f);
++	float half_y = fmaxf((cy * 0.5f - margin) * s->size, 2.0f);
++	if (s->type != SHAPE_ROUNDED && s->type != SHAPE_SLANTED) {
++		half_x = half_y = fmaxf((shorter * 0.5f - margin) * s->size, 2.0f);
++	}
++	const float smaller = half_x < half_y ? half_x : half_y;
++
++	set_vec2(s, "frame", cx, cy);
++	set_vec2(s, "center", cx * 0.5f + s->position.x * cx * 0.5f, cy * 0.5f + s->position.y * cy * 0.5f);
++	set_vec2(s, "half_size", half_x, half_y);
++	set_vec2(s, "turn", cosf(s->rotation), sinf(s->rotation));
++	set_vec2(s, "direction", cosf(s->angle), sinf(s->angle));
++	set_float(s, "kind", (float)s->type);
++	set_float(s, "rounding", s->type == SHAPE_CIRCLE ? 0.0f : s->rounding * smaller * 0.9f);
++	set_float(s, "softness", 1.0f + s->softness * smaller * 0.4f);
++	set_float(s, "border", border);
++	set_float(s, "glow", s->border ? s->glow : 0.0f);
++	set_float(s, "reach", fmaxf(reach, 0.001f));
++	gs_effect_set_vec4(gs_effect_get_param_by_name(s->effect, "color_a"), &s->color_a);
++	gs_effect_set_vec4(gs_effect_get_param_by_name(s->effect, "color_b"), &s->color_b);
++
++	gs_blend_state_push();
++	gs_blend_function(GS_BLEND_ONE, GS_BLEND_INVSRCALPHA);
++	obs_source_process_filter_end(s->source, s->effect, 0, 0);
++	gs_blend_state_pop();
++}
++
++static bool shape_changed(obs_properties_t *props, obs_property_t *property, obs_data_t *settings)
++{
++	UNUSED_PARAMETER(property);
++	obs_property_set_visible(obs_properties_get(props, "rounding"),
++				 obs_data_get_int(settings, "shape") != SHAPE_CIRCLE);
++	const bool gradient = obs_data_get_bool(settings, "gradient");
++	obs_property_set_visible(obs_properties_get(props, "color_b"), gradient);
++	obs_property_set_visible(obs_properties_get(props, "angle"), gradient);
++	return true;
++}
++
++static void add_slider(obs_properties_t *props, const char *name, const char *text, int low, int high,
++		       const char *suffix)
++{
++	obs_property_t *p = obs_properties_add_int_slider(props, name, obs_module_text(text), low, high, 1);
++	obs_property_int_set_suffix(p, suffix);
++}
++
++static obs_properties_t *shape_properties(void *data)
++{
++	obs_properties_t *props = obs_properties_create();
++	UNUSED_PARAMETER(data);
++
++	obs_property_t *type = obs_properties_add_list(props, "shape", obs_module_text("Shape"), OBS_COMBO_TYPE_LIST,
++						       OBS_COMBO_FORMAT_INT);
++	obs_property_list_add_int(type, obs_module_text("Shape.Circle"), SHAPE_CIRCLE);
++	obs_property_list_add_int(type, obs_module_text("Shape.Rounded"), SHAPE_ROUNDED);
++	obs_property_list_add_int(type, obs_module_text("Shape.Hexagon"), SHAPE_HEXAGON);
++	obs_property_list_add_int(type, obs_module_text("Shape.Slanted"), SHAPE_SLANTED);
++	obs_property_list_add_int(type, obs_module_text("Shape.Diamond"), SHAPE_DIAMOND);
++	obs_property_set_modified_callback(type, shape_changed);
++
++	add_slider(props, "size", "Shape.Size", 10, 100, " %");
++	add_slider(props, "position_x", "Camera.PositionX", -100, 100, " %");
++	add_slider(props, "position_y", "Camera.PositionY", -100, 100, " %");
++	add_slider(props, "rotation", "Shape.Rotation", -180, 180, "\xC2\xB0");
++	add_slider(props, "rounding", "Shape.Rounding", 0, 100, " %");
++	add_slider(props, "softness", "Shape.Softness", 0, 100, " %");
++
++	obs_properties_t *border = obs_properties_create();
++	add_slider(border, "border_width", "Shape.BorderWidth", 0, 80, "");
++	add_slider(border, "glow", "Shape.Glow", 0, 100, " %");
++	obs_properties_add_color(border, "color_a", obs_module_text("Color1"));
++	obs_property_t *gradient = obs_properties_add_bool(border, "gradient", obs_module_text("Shape.Gradient"));
++	obs_property_set_modified_callback(gradient, shape_changed);
++	obs_properties_add_color(border, "color_b", obs_module_text("Color2"));
++	add_slider(border, "angle", "Shape.Angle", 0, 360, "\xC2\xB0");
++	obs_properties_add_group(props, "border", obs_module_text("Shape.Border"), OBS_GROUP_CHECKABLE, border);
++	return props;
++}
++
++static void shape_defaults(obs_data_t *settings)
++{
++	obs_data_set_default_int(settings, "size", 100);
++	obs_data_set_default_int(settings, "rounding", 20);
++	obs_data_set_default_bool(settings, "border", true);
++	obs_data_set_default_int(settings, "border_width", 14);
++	obs_data_set_default_int(settings, "glow", 40);
++	obs_data_set_default_int(settings, "color_a", 0xFFF3D319);
++	obs_data_set_default_bool(settings, "gradient", true);
++	obs_data_set_default_int(settings, "color_b", 0xFF9A2EFF);
++	obs_data_set_default_int(settings, "angle", 45);
++}
++
++static enum gs_color_space shape_color_space(void *data, size_t count, const enum gs_color_space *preferred)
++{
++	struct shape *s = data;
++	const enum gs_color_space spaces[] = {GS_CS_SRGB, GS_CS_SRGB_16F, GS_CS_709_EXTENDED};
++	const enum gs_color_space space =
++		obs_source_get_color_space(obs_filter_get_target(s->source), OBS_COUNTOF(spaces), spaces);
++	for (size_t i = 0; i < count; i++) {
++		if (preferred[i] == space)
++			return space;
++	}
++	return space;
++}
++
++struct obs_source_info studio_shape = {
++	.id = "studio_shape",
++	.type = OBS_SOURCE_TYPE_FILTER,
++	.output_flags = OBS_SOURCE_VIDEO | OBS_SOURCE_SRGB,
++	.get_name = shape_name,
++	.create = shape_create,
++	.destroy = shape_destroy,
++	.update = shape_update,
++	.get_defaults = shape_defaults,
++	.get_properties = shape_properties,
++	.video_render = shape_render,
++	.video_get_color_space = shape_color_space,
++};
 diff --git a/plugins/studio-motion/studio-motion.c b/plugins/studio-motion/studio-motion.c
 new file mode 100644
-index 0000000..2af3d15
+index 0000000..952c464
 --- /dev/null
 +++ b/plugins/studio-motion/studio-motion.c
-@@ -0,0 +1,25 @@
+@@ -0,0 +1,29 @@
 +#include <obs-module.h>
 +
 +OBS_DECLARE_MODULE()
@@ -75675,6 +79039,8 @@ index 0000000..2af3d15
 +}
 +
 +extern struct obs_source_info studio_camera;
++extern struct obs_source_info studio_scream;
++extern struct obs_source_info studio_shape;
 +extern struct obs_source_info studio_text;
 +extern struct obs_source_info studio_logo;
 +extern struct obs_source_info studio_stinger;
@@ -75683,6 +79049,8 @@ index 0000000..2af3d15
 +bool obs_module_load(void)
 +{
 +	obs_register_source(&studio_camera);
++	obs_register_source(&studio_scream);
++	obs_register_source(&studio_shape);
 +	obs_register_source(&studio_text);
 +	obs_register_source(&studio_logo);
 +	obs_register_source(&studio_stinger_sound);
