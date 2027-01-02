@@ -445,7 +445,7 @@ index 387385d..f476ab6 100644
      utility/RemuxEntryPathItemDelegate.hpp
      utility/RemuxQueueModel.cpp
 diff --git a/frontend/cmake/ui-widgets.cmake b/frontend/cmake/ui-widgets.cmake
-index dd60fbe..548a135 100644
+index dd60fbe..404b36e 100644
 --- a/frontend/cmake/ui-widgets.cmake
 +++ b/frontend/cmake/ui-widgets.cmake
 @@ -38,7 +38,11 @@ target_sources(
@@ -460,7 +460,7 @@ index dd60fbe..548a135 100644
      widgets/OBSBasic_SysTray.cpp
      widgets/OBSBasic_Transitions.cpp
      widgets/OBSBasic_Updater.cpp
-@@ -59,4 +63,21 @@ target_sources(
+@@ -59,4 +63,23 @@ target_sources(
      widgets/OBSQTDisplay.hpp
      widgets/StatusBarWidget.cpp
      widgets/StatusBarWidget.hpp
@@ -477,6 +477,8 @@ index dd60fbe..548a135 100644
 +    widgets/StudioDeck.hpp
 +    widgets/StudioHeader.hpp
 +    widgets/TwitchChatPanel.cpp
++    widgets/TwitchChatSwitch.cpp
++    widgets/TwitchChatSwitch.hpp
 +    widgets/TwitchEmotes.cpp
 +    widgets/TwitchEmotes.hpp
 +    widgets/TwitchPanels.cpp
@@ -4881,10 +4883,27 @@ index 0000000..efe2bef
 +- **Roy Shilkrot, Kaito Udagawa** – Webcam-Hintergrund entfernen
 diff --git a/frontend/data/NEUERUNGEN.txt b/frontend/data/NEUERUNGEN.txt
 new file mode 100644
-index 0000000..613309c
+index 0000000..b693dd8
 --- /dev/null
 +++ b/frontend/data/NEUERUNGEN.txt
-@@ -0,0 +1,131 @@
+@@ -0,0 +1,148 @@
++# Version 0.1.2 – Der Twitch-Chat mit allen Funktionen
++
++Neu:
++
++- Im Chat-Fenster läuft jetzt der echte Twitch-Chat in den Farben deines Programms
++- Alle Befehle mit „/“ gehen, zum Beispiel /raid
++- Hype Train, gemeinsamer Chat, Umfragen und Vorhersagen werden angezeigt
++- Kanalpunkte lassen sich ansehen und einlösen
++- Emotes von 7TV, BTTV und FFZ erscheinen auch hier als Bild
++- Unter den runden Knöpfen steht jetzt „Aufnahme“ und „Kamera“
++
++Gut zu wissen:
++
++- Das Chat-Fenster bleibt an seinem Platz und lässt sich weiter frei verschieben
++- Steht oben im Chat „Anmelden“, melde dich dort einmal bei Twitch an
++- Zurück zum eigenen Chat: „Oberfläche anpassen“, „Ein- und ausblenden“, „Chat-Ansicht“
++
 +# Version 0.1.1 – Eigene Szenenbilder und animierte Emotes
 +
 +Neu:
@@ -5298,7 +5317,7 @@ index 0000000..9b2ca37
 +FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 +OTHER DEALINGS IN THE FONT SOFTWARE.
 diff --git a/frontend/data/locale/de-DE.ini b/frontend/data/locale/de-DE.ini
-index 537bf86..239e490 100644
+index 537bf86..87bae86 100644
 --- a/frontend/data/locale/de-DE.ini
 +++ b/frontend/data/locale/de-DE.ini
 @@ -65,7 +65,7 @@ Copy="Kopieren"
@@ -5604,7 +5623,7 @@ index 537bf86..239e490 100644
  PluginManager.Section.Missing.Title="Fehlend"
  PluginManager.Section.Missing.Description="Diese Plugins wurden zuvor installiert, können aber nicht mehr gefunden werden."
  PluginManager.Button.Enable="Plugin \"%1\" aktivieren"
-@@ -1358,3 +1358,490 @@ EncoderMissing.NVENC.Reason.DriverOutdated="Veraltete Grafiktreiber"
+@@ -1358,3 +1358,504 @@ EncoderMissing.NVENC.Reason.DriverOutdated="Veraltete Grafiktreiber"
  EncoderMissing.NVENC.Reason.NoSupportedDevices="Keine NVIDIA-Geräte mit NVENC-Unterstützung gefunden"
  EncoderMissing.NVENC.Reason.SessionLimitExceeded="Kodierer-Sitzungslimit überschritten"
  EncoderMissing.NVENC.Reason.AV1Unsupported="Die AV1-Kodierung wird von keiner installierten NVIDIA-Grafikkarte unterstützt"
@@ -6005,7 +6024,7 @@ index 537bf86..239e490 100644
 +Twitch.Chat.Bits="%1 Bits"
 +Twitch.Chat.Deleted="Nachricht gelöscht"
 +Twitch.Chat.Empty="Der Chat ist verbunden. Hier erscheinen die nächsten Nachrichten."
-+Twitch.Chat.NoCommands="Befehle mit „/“ gehen hier nicht. Klick auf einen Namen, um jemanden zu sperren oder eine Nachricht zu löschen."
++Twitch.Chat.NoCommands="Befehle mit „/“ gehen nur im Twitch-Chat. Zum Wechseln klick auf „•••“."
 +Twitch.Chat.Clear="Chat leeren"
 +Twitch.Chat.Clear.Question="Alle Nachrichten verschwinden für alle Zuschauer. Wirklich leeren?"
 +Twitch.Chat.Time="Uhrzeit anzeigen"
@@ -6095,8 +6114,22 @@ index 537bf86..239e490 100644
 +Regie.Picture.Files="Bilder"
 +Regie.Picture.Unreadable="Dieses Bild lässt sich nicht öffnen. Nimm am besten eine PNG- oder JPG-Datei."
 +Regie.Picture.NotSaved="Das Bild konnte nicht gespeichert werden."
++Twitch.Web.Menu="Chat-Ansicht"
++Twitch.Web.Page="Twitch-Chat mit allen Funktionen"
++Twitch.Web.Own="Eigener Chat"
++Twitch.Web.Switch="Zum Twitch-Chat wechseln"
++Twitch.Web.Reload="Twitch-Chat neu laden"
++Twitch.Web.Account="Bei Twitch anmelden oder Konto wechseln"
++Twitch.Web.SignIn="Anmelden"
++Twitch.Web.SignedOut="Zum Schreiben bei Twitch anmelden"
++Twitch.Web.Intro="Hier erscheint dein Twitch-Chat. Melde dich dafür einmal bei Twitch an."
++TwitchConnect.Only.Info="Melde dich hier bei Twitch an. Danach schließt sich das Fenster von selbst, und der Chat ist bereit."
++TwitchConnect.Only.SignedIn="Du bist als %1 angemeldet. Mit „Fertig“ geht es weiter. Für ein anderes Konto klick auf „Konto wechseln“."
++TwitchConnect.Only.Done="Fertig"
++Regie.Button.Record="Aufnahme"
++Regie.Button.Camera="Kamera"
 diff --git a/frontend/data/locale/en-US.ini b/frontend/data/locale/en-US.ini
-index 3046ec3..a5b7a21 100644
+index 3046ec3..2056163 100644
 --- a/frontend/data/locale/en-US.ini
 +++ b/frontend/data/locale/en-US.ini
 @@ -77,7 +77,7 @@ Copy="Copy"
@@ -6401,7 +6434,7 @@ index 3046ec3..a5b7a21 100644
  PluginManager.Section.Missing.Title="Missing"
  PluginManager.Section.Missing.Description="These plugins were previously installed but can no longer be found."
  PluginManager.Button.Enable="Enable %1 plugin"
-@@ -1727,3 +1727,490 @@ EncoderMissing.NVENC.Reason.DriverOutdated="Outdated driver"
+@@ -1727,3 +1727,504 @@ EncoderMissing.NVENC.Reason.DriverOutdated="Outdated driver"
  EncoderMissing.NVENC.Reason.NoSupportedDevices="No NVIDIA devices with NVENC support found"
  EncoderMissing.NVENC.Reason.SessionLimitExceeded="Encoder session limit exceeded"
  EncoderMissing.NVENC.Reason.AV1Unsupported="AV1 encoding is not supported by any of the system's NVIDIA GPUs"
@@ -6802,7 +6835,7 @@ index 3046ec3..a5b7a21 100644
 +Twitch.Chat.Bits="%1 Bits"
 +Twitch.Chat.Deleted="Message deleted"
 +Twitch.Chat.Empty="The chat is connected. The next messages appear here."
-+Twitch.Chat.NoCommands="Commands with '/' do not work here. Click a name to ban somebody or to delete a message."
++Twitch.Chat.NoCommands="Commands with '/' only work in the Twitch chat. Click '•••' to switch."
 +Twitch.Chat.Clear="Clear the chat"
 +Twitch.Chat.Clear.Question="All messages disappear for all viewers. Really clear it?"
 +Twitch.Chat.Time="Show the time"
@@ -6892,6 +6925,20 @@ index 3046ec3..a5b7a21 100644
 +Regie.Picture.Files="Pictures"
 +Regie.Picture.Unreadable="This picture cannot be opened. A PNG or JPG file works best."
 +Regie.Picture.NotSaved="The picture could not be saved."
++Twitch.Web.Menu="Chat view"
++Twitch.Web.Page="Twitch chat with all functions"
++Twitch.Web.Own="Own chat"
++Twitch.Web.Switch="Switch to the Twitch chat"
++Twitch.Web.Reload="Reload the Twitch chat"
++Twitch.Web.Account="Sign in to Twitch or change the account"
++Twitch.Web.SignIn="Sign in"
++Twitch.Web.SignedOut="Sign in to Twitch to write"
++Twitch.Web.Intro="Your Twitch chat appears here. Sign in to Twitch once for it."
++TwitchConnect.Only.Info="Sign in to Twitch here. This window then closes by itself and the chat is ready."
++TwitchConnect.Only.SignedIn="You are signed in as %1. Continue with 'Done', or choose 'Switch Account' for another account."
++TwitchConnect.Only.Done="Done"
++Regie.Button.Record="Record"
++Regie.Button.Camera="Camera"
 diff --git a/frontend/data/studio-camera.cmd b/frontend/data/studio-camera.cmd
 new file mode 100644
 index 0000000..9a9e06f
@@ -11691,7 +11738,7 @@ index 0000000..5dddedd
 +};
 diff --git a/frontend/dialogs/TwitchConnect.cpp b/frontend/dialogs/TwitchConnect.cpp
 new file mode 100644
-index 0000000..49150a4
+index 0000000..c6a1165
 --- /dev/null
 +++ b/frontend/dialogs/TwitchConnect.cpp
 @@ -0,0 +1,170 @@
@@ -11750,7 +11797,7 @@ index 0000000..49150a4
 +}
 +} // namespace
 +
-+TwitchConnect::TwitchConnect(QWidget *parent) : QDialog(parent)
++TwitchConnect::TwitchConnect(QWidget *parent, bool onlySignIn_) : QDialog(parent), onlySignIn(onlySignIn_)
 +{
 +	setWindowTitle(QTStr("TwitchConnect.Title"));
 +	setWindowFlags(windowFlags() & ~Qt::WindowContextHelpButtonHint);
@@ -11765,14 +11812,14 @@ index 0000000..49150a4
 +	cefWidget->allowAllPopups(true);
 +	cefWidget->setStartupScript(kDarkScript);
 +
-+	info = new QLabel(QTStr("TwitchConnect.Info"), this);
++	info = new QLabel(QTStr(onlySignIn ? "TwitchConnect.Only.Info" : "TwitchConnect.Info"), this);
 +	info->setWordWrap(true);
 +
 +	nameEdit = new QLineEdit(this);
 +	nameEdit->setPlaceholderText(QTStr("TwitchConnect.Name"));
 +	nameEdit->setMaxLength(25);
 +
-+	QPushButton *create = new QPushButton(QTStr("TwitchConnect.Create"), this);
++	QPushButton *create = new QPushButton(QTStr(onlySignIn ? "TwitchConnect.Only.Done" : "TwitchConnect.Create"), this);
 +	create->setEnabled(false);
 +	create->setAutoDefault(false);
 +	QPushButton *cancel = new QPushButton(QTStr("Cancel"), this);
@@ -11828,7 +11875,7 @@ index 0000000..49150a4
 +	}
 +	signedInName = name.toLower();
 +	nameEdit->setText(name);
-+	info->setText(QTStr("TwitchConnect.SignedIn").arg(name));
++	info->setText(QTStr(onlySignIn ? "TwitchConnect.Only.SignedIn" : "TwitchConnect.SignedIn").arg(name));
 +	switchButton->setVisible(true);
 +}
 +
@@ -11836,7 +11883,7 @@ index 0000000..49150a4
 +{
 +	switchButton->setVisible(false);
 +	nameEdit->clear();
-+	info->setText(QTStr("TwitchConnect.Info"));
++	info->setText(QTStr(onlySignIn ? "TwitchConnect.Only.Info" : "TwitchConnect.Info"));
 +	wasSignedOut = true;
 +	pollTimer->stop();
 +	cefWidget->executeJavaScript(kSignOutScript);
@@ -11867,10 +11914,10 @@ index 0000000..49150a4
 +}
 diff --git a/frontend/dialogs/TwitchConnect.hpp b/frontend/dialogs/TwitchConnect.hpp
 new file mode 100644
-index 0000000..aedf039
+index 0000000..70c2ec8
 --- /dev/null
 +++ b/frontend/dialogs/TwitchConnect.hpp
-@@ -0,0 +1,37 @@
+@@ -0,0 +1,39 @@
 +#pragma once
 +
 +#include <QDialog>
@@ -11893,13 +11940,15 @@ index 0000000..aedf039
 +	QString channelName;
 +	QString signedInName;
 +	bool wasSignedOut = false;
++	/* Only to sign in, no docks follow */
++	bool onlySignIn;
 +
 +	void nameFound(const QString &name);
 +	void switchAccount();
 +	void finish(const QString &name);
 +
 +public:
-+	explicit TwitchConnect(QWidget *parent);
++	explicit TwitchConnect(QWidget *parent, bool onlySignIn = false);
 +
 +	bool valid() const { return cefWidget != nullptr; }
 +	const QString &name() const { return channelName; }
@@ -42686,7 +42735,7 @@ index 1cb1ef0..b6966c7 100644
  	}
  
 diff --git a/frontend/widgets/OBSBasic.cpp b/frontend/widgets/OBSBasic.cpp
-index 049a8b8..8d02be2 100644
+index 049a8b8..ba76efa 100644
 --- a/frontend/widgets/OBSBasic.cpp
 +++ b/frontend/widgets/OBSBasic.cpp
 @@ -18,6 +18,11 @@
@@ -42701,17 +42750,18 @@ index 049a8b8..8d02be2 100644
  #include "ui-config.h"
  
  #include "ColorSelect.hpp"
-@@ -45,7 +50,9 @@
+@@ -45,7 +50,10 @@
  #if defined(_WIN32) || defined(WHATSNEW_ENABLED)
  #include <utility/WhatsNewInfoThread.hpp>
  #endif
 +#include <utility/StudioWindowFrame.hpp>
  #include <widgets/AudioMixer.hpp>
 +#include <widgets/StudioStage.hpp>
++#include <widgets/TwitchChatSwitch.hpp>
  #include <widgets/OBSProjector.hpp>
  
  #include <OBSStudioAPI.hpp>
-@@ -337,8 +344,9 @@ OBSBasic::OBSBasic(QWidget *parent) : OBSMainWindow(parent), undo_s(ui), ui(new
+@@ -337,8 +345,9 @@ OBSBasic::OBSBasic(QWidget *parent) : OBSMainWindow(parent), undo_s(ui), ui(new
  	installEventFilter(shortcutFilter);
  
  	stringstream name;
@@ -42722,7 +42772,7 @@ index 049a8b8..8d02be2 100644
  	blog(LOG_INFO, "---------------------------------");
  
  	UpdateTitleBar();
-@@ -457,8 +465,6 @@ OBSBasic::OBSBasic(QWidget *parent) : OBSMainWindow(parent), undo_s(ui), ui(new
+@@ -457,8 +466,6 @@ OBSBasic::OBSBasic(QWidget *parent) : OBSMainWindow(parent), undo_s(ui), ui(new
  	QPoint newPos = curPos + statsDockPos;
  	statsDock->move(newPos);
  
@@ -42731,7 +42781,7 @@ index 049a8b8..8d02be2 100644
  	ui->previewDisabledWidget->setContextMenuPolicy(Qt::CustomContextMenu);
  	connect(ui->enablePreviewButton, &QPushButton::clicked, this, &OBSBasic::TogglePreview);
  
-@@ -1102,6 +1108,16 @@ void OBSBasic::OBSInit()
+@@ -1102,6 +1109,16 @@ void OBSBasic::OBSInit()
  					      this);
  		ui->menuDocks->insertAction(ui->scenesDock->toggleViewAction(), action);
  		connect(action, &QAction::triggered, this, &OBSBasic::ManageExtraBrowserDocks);
@@ -42748,7 +42798,7 @@ index 049a8b8..8d02be2 100644
  		ui->menuDocks->insertSeparator(ui->scenesDock->toggleViewAction());
  
  		LoadExtraBrowserDocks();
-@@ -1115,6 +1131,8 @@ void OBSBasic::OBSInit()
+@@ -1115,6 +1132,8 @@ void OBSBasic::OBSInit()
  	}
  #endif
  
@@ -42757,7 +42807,7 @@ index 049a8b8..8d02be2 100644
  	const char *dockStateStr = config_get_string(App()->GetUserConfig(), "BasicWindow", "DockState");
  
  	if (!dockStateStr) {
-@@ -1123,6 +1141,8 @@ void OBSBasic::OBSInit()
+@@ -1123,6 +1142,8 @@ void OBSBasic::OBSInit()
  		QByteArray dockState = QByteArray::fromBase64(QByteArray(dockStateStr));
  		if (!restoreState(dockState)) {
  			on_resetDocks_triggered(true);
@@ -42766,7 +42816,7 @@ index 049a8b8..8d02be2 100644
  		}
  	}
  
-@@ -1145,6 +1165,7 @@ void OBSBasic::OBSInit()
+@@ -1145,6 +1166,7 @@ void OBSBasic::OBSInit()
  	bool sideDocks = config_get_bool(App()->GetUserConfig(), "BasicWindow", "SideDocks");
  	ui->sideDocks->setChecked(sideDocks);
  	setDockCornersVertical(sideDocks);
@@ -42774,7 +42824,7 @@ index 049a8b8..8d02be2 100644
  
  	SystemTray(true);
  
-@@ -1176,6 +1197,13 @@ void OBSBasic::OBSInit()
+@@ -1176,6 +1198,13 @@ void OBSBasic::OBSInit()
  #endif
  	TimedCheckForUpdates();
  
@@ -42788,7 +42838,7 @@ index 049a8b8..8d02be2 100644
  	emit userSettingChanged("BasicWindow", "VerticalVolumeControl");
  
  	if (config_get_bool(activeConfiguration, "General", "OpenStatsOnStartup")) {
-@@ -1220,14 +1248,23 @@ void OBSBasic::OBSInit()
+@@ -1220,14 +1249,23 @@ void OBSBasic::OBSInit()
  #endif
  
  #if defined(_WIN32) || defined(__APPLE__)
@@ -42813,7 +42863,7 @@ index 049a8b8..8d02be2 100644
  #ifndef WHATSNEW_ENABLED
  	delete ui->actionShowWhatsNew;
  	ui->actionShowWhatsNew = nullptr;
-@@ -1245,10 +1282,12 @@ void OBSBasic::OBSInit()
+@@ -1245,10 +1283,12 @@ void OBSBasic::OBSInit()
  	}
  
  	App()->handlePluginLoadState();
@@ -42826,7 +42876,7 @@ index 049a8b8..8d02be2 100644
  	OnEvent(OBS_FRONTEND_EVENT_FINISHED_LOADING);
  
  #ifdef WHATSNEW_ENABLED
-@@ -1498,6 +1537,7 @@ int OBSBasic::ResetVideo()
+@@ -1498,6 +1538,7 @@ int OBSBasic::ResetVideo()
  		obs_set_video_levels(sdr_white_level, hdr_nominal_peak_level);
  		OBSBasicStats::InitializeValues();
  		OBSProjector::UpdateMultiviewProjectors();
@@ -42834,7 +42884,7 @@ index 049a8b8..8d02be2 100644
  
  		if (!collections.empty()) {
  			const OBS::SceneCollection currentSceneCollection = OBSBasic::GetCurrentSceneCollection();
-@@ -1614,8 +1654,13 @@ void OBSBasic::closeEvent(QCloseEvent *event)
+@@ -1614,8 +1655,13 @@ void OBSBasic::closeEvent(QCloseEvent *event)
  	closeWindow();
  }
  
@@ -42849,7 +42899,7 @@ index 049a8b8..8d02be2 100644
  #ifdef _WIN32
  	const MSG &msg = *static_cast<MSG *>(message);
  	switch (msg.message) {
-@@ -1833,6 +1878,7 @@ void OBSBasic::closeWindow()
+@@ -1833,6 +1879,7 @@ void OBSBasic::closeWindow()
  	blog(LOG_INFO, SHUTDOWN_SEPARATOR);
  
  	isClosing_ = true;
@@ -42857,7 +42907,7 @@ index 049a8b8..8d02be2 100644
  
  	/* While closing, a resize event to OBSQTDisplay could be triggered.
  	 * The graphics thread on macOS dispatches a lambda function to be
-@@ -1861,6 +1907,9 @@ void OBSBasic::closeWindow()
+@@ -1861,6 +1908,9 @@ void OBSBasic::closeWindow()
  	if (logUploadThread) {
  		logUploadThread->wait();
  	}
@@ -42867,7 +42917,15 @@ index 049a8b8..8d02be2 100644
  	if (devicePropertiesThread && devicePropertiesThread->isRunning()) {
  		devicePropertiesThread->wait();
  		devicePropertiesThread.reset();
-@@ -1982,12 +2031,7 @@ void OBSBasic::UpdateTitleBar()
+@@ -1877,6 +1927,7 @@ void OBSBasic::closeWindow()
+ 
+ #ifdef BROWSER_AVAILABLE
+ 	ClearExtraBrowserDocks();
++	twitchChat->shutdown();
+ 
+ #ifdef YOUTUBE_ENABLED
+ 	if (youtubeAppDock) {
+@@ -1982,12 +2033,7 @@ void OBSBasic::UpdateTitleBar()
  	const char *profile = config_get_string(App()->GetUserConfig(), "Basic", "Profile");
  	const char *sceneCollection = config_get_string(App()->GetUserConfig(), "Basic", "SceneCollection");
  
@@ -42882,10 +42940,10 @@ index 049a8b8..8d02be2 100644
  		name << " (" << Str("TitleBar.SafeMode") << ")";
  	}
 diff --git a/frontend/widgets/OBSBasic.hpp b/frontend/widgets/OBSBasic.hpp
-index 571de9f..3c697ba 100644
+index 571de9f..b506caf 100644
 --- a/frontend/widgets/OBSBasic.hpp
 +++ b/frontend/widgets/OBSBasic.hpp
-@@ -185,6 +185,16 @@ static inline void ClearProcessPriority()
+@@ -185,6 +185,17 @@ static inline void ClearProcessPriority()
  	} while (false)
  #endif
  
@@ -42898,11 +42956,12 @@ index 571de9f..3c697ba 100644
 +class StudioFrame;
 +class StudioTitleBar;
 +class StudioUpdater;
++class TwitchChatSwitch;
 +class TwitchHub;
  class OBSBasic : public OBSMainWindow {
  	Q_OBJECT
  	Q_PROPERTY(QIcon imageIcon READ GetImageIcon WRITE SetImageIcon DESIGNABLE true)
-@@ -206,6 +216,13 @@ class OBSBasic : public OBSMainWindow {
+@@ -206,6 +217,13 @@ class OBSBasic : public OBSMainWindow {
  			   DESIGNABLE true)
  
  	friend class OBSAbout;
@@ -42916,7 +42975,7 @@ index 571de9f..3c697ba 100644
  	friend class OBSBasicPreview;
  	friend class OBSBasicStatusBar;
  	friend class OBSBasicSourceSelect;
-@@ -366,11 +383,16 @@ private:
+@@ -366,11 +384,16 @@ private:
  	void LoadExtraBrowserDocks();
  	void SaveExtraBrowserDocks();
  	void ManageExtraBrowserDocks();
@@ -42933,7 +42992,7 @@ index 571de9f..3c697ba 100644
  
  	/* -------------------------------------
  	 * MARK: - OBSBasic_Clipboard
-@@ -1618,6 +1640,77 @@ private:
+@@ -1618,6 +1641,78 @@ private:
  	QScopedPointer<QThread> introCheckThread;
  
  	void TimedCheckForUpdates();
@@ -42952,6 +43011,7 @@ index 571de9f..3c697ba 100644
 +	/* Our own windows for Twitch: chat, activities, numbers and stream information */
 +	QList<QDockWidget *> twitchDocks;
 +	TwitchHub *twitchHub = nullptr;
++	TwitchChatSwitch *twitchChat = nullptr;
 +	QToolBar *studioEditBar = nullptr;
 +	bool studioEditing = false;
 +	std::unique_ptr<StudioFrame> studioFrame;
@@ -43075,15 +43135,16 @@ index 6ccc90f..86ca174 100644
  	void UpdateCPUUsage();
  
 diff --git a/frontend/widgets/OBSBasic_Browser.cpp b/frontend/widgets/OBSBasic_Browser.cpp
-index 61dee0c..9d54ffe 100644
+index 61dee0c..91e41b8 100644
 --- a/frontend/widgets/OBSBasic_Browser.cpp
 +++ b/frontend/widgets/OBSBasic_Browser.cpp
-@@ -19,11 +19,13 @@
+@@ -19,11 +19,14 @@
  
  #ifdef BROWSER_AVAILABLE
  #include <dialogs/OBSExtraBrowsers.hpp>
 +#include <dialogs/TwitchConnect.hpp>
  #include <docks/BrowserDock.hpp>
++#include <widgets/TwitchChatSwitch.hpp>
  
  #include <json11.hpp>
  #include <qt-wrappers.hpp>
@@ -43092,7 +43153,7 @@ index 61dee0c..9d54ffe 100644
  #include <QDir>
  
  using namespace json11;
-@@ -126,14 +128,27 @@ void OBSBasic::AddExtraBrowserDock(const QString &title, const QString &url, con
+@@ -126,14 +129,27 @@ void OBSBasic::AddExtraBrowserDock(const QString &title, const QString &url, con
  
  	dock->SetWidget(browser);
  
@@ -43122,7 +43183,7 @@ index 61dee0c..9d54ffe 100644
  			script += "https://twitch.tv/";
  			script += username.toStdString();
  			script += "/dashboard/live";
-@@ -161,6 +176,112 @@ void OBSBasic::AddExtraBrowserDock(const QString &title, const QString &url, con
+@@ -161,6 +177,113 @@ void OBSBasic::AddExtraBrowserDock(const QString &title, const QString &url, con
  		dock->setVisible(true);
  	}
  }
@@ -43141,6 +43202,7 @@ index 61dee0c..9d54ffe 100644
 +	}
 +
 +	CreateTwitchDocks(dialog.name(), dialog.previousName());
++	twitchChat->reload();
 +}
 +
 +void OBSBasic::CreateTwitchDocks(const QString &name, const QString &previousName)
@@ -44614,10 +44676,10 @@ index e37c4a7..ac65398 100644
  void OBSBasic::UpdatePreviewProgramIndicators()
 diff --git a/frontend/widgets/OBSBasic_StudioParts.cpp b/frontend/widgets/OBSBasic_StudioParts.cpp
 new file mode 100644
-index 0000000..866daa5
+index 0000000..a35c282
 --- /dev/null
 +++ b/frontend/widgets/OBSBasic_StudioParts.cpp
-@@ -0,0 +1,397 @@
+@@ -0,0 +1,403 @@
 +/* The parts of the own interface that can be moved, resized and hidden: scenes, live button, audio and the Twitch windows.
 + * They are docks, so their places are saved like those of all other windows. */
 +
@@ -44626,6 +44688,7 @@ index 0000000..866daa5
 +#include "AudioMixer.hpp"
 +#include "StudioDeck.hpp"
 +#include "StudioTitleBar.hpp"
++#include "TwitchChatSwitch.hpp"
 +#include "TwitchPanels.hpp"
 +
 +#include <dialogs/NameDialog.hpp>
@@ -44682,12 +44745,14 @@ index 0000000..866daa5
 +void OBSBasic::InitTwitchPanels()
 +{
 +	twitchHub = new TwitchHub(this);
++	twitchChat = new TwitchChatSwitch(this, twitchHub);
++	connect(twitchChat, &TwitchChatSwitch::connectRequested, this, [this]() { streamReport->setupTwitch(this); });
 +	const struct {
 +		const char *name;
 +		const char *title;
-+		TwitchPanel *panel;
++		QWidget *panel;
 +	} panels[] = {
-+		{"studioTwitchChat", "Twitch.Chat", new TwitchChatPanel(twitchHub, this)},
++		{"studioTwitchChat", "Twitch.Chat", twitchChat},
 +		{"studioTwitchActivity", "Twitch.Activity", new TwitchActivityPanel(twitchHub, this)},
 +		{"studioTwitchStats", "Twitch.Stats", new TwitchStatsPanel(twitchHub, this)},
 +		{"studioTwitchInfo", "Twitch.Info", new TwitchInfoPanel(twitchHub, this)},
@@ -44714,8 +44779,10 @@ index 0000000..866daa5
 +		dock->setVisible(false);
 +		twitchDocks.append(dock);
 +		connect(dock, &QDockWidget::visibilityChanged, check, [check]() { check->start(); });
-+		connect(entry.panel, &TwitchPanel::connectRequested, this,
-+			[this]() { streamReport->setupTwitch(this); });
++		if (TwitchPanel *panel = qobject_cast<TwitchPanel *>(entry.panel)) {
++			connect(panel, &TwitchPanel::connectRequested, this,
++				[this]() { streamReport->setupTwitch(this); });
++		}
 +	}
 +	connect(streamReport, &StreamReport::twitchConnected, twitchHub, &TwitchHub::restart);
 +}
@@ -44837,6 +44904,7 @@ index 0000000..866daa5
 +	for (QDockWidget *dock : std::as_const(twitchDocks)) {
 +		add(dock);
 +	}
++	twitchChat->fillMenu(menu->addMenu(QTStr("Twitch.Web.Menu")));
 +	menu->addSeparator();
 +	const QList<QDockWidget *> lists{ui->mixerDock,       ui->sourcesDock, ui->scenesDock,
 +					 ui->transitionsDock, controlsDock,    statsDock};
@@ -45342,10 +45410,10 @@ index bd34efb..176a133 100644
  	for (OBSSource &tr : defaultTransitions) {
 diff --git a/frontend/widgets/StudioDeck.cpp b/frontend/widgets/StudioDeck.cpp
 new file mode 100644
-index 0000000..e1dd943
+index 0000000..d6b0799
 --- /dev/null
 +++ b/frontend/widgets/StudioDeck.cpp
-@@ -0,0 +1,1493 @@
+@@ -0,0 +1,1518 @@
 +#include "StudioDeck.hpp"
 +
 +#include "AudioMixer.hpp"
@@ -46614,6 +46682,15 @@ index 0000000..e1dd943
 +	status = new QLabel(this);
 +	status->setObjectName("studioMuted");
 +	status->setAlignment(Qt::AlignCenter);
++	const auto label = [this](const char *text) {
++		QLabel *result = new QLabel(QTStr(text), this);
++		result->setObjectName("studioMuted");
++		result->setAlignment(Qt::AlignCenter);
++		result->setAttribute(Qt::WA_TransparentForMouseEvents);
++		return result;
++	};
++	recordLabel = label("Regie.Button.Record");
++	cameraLabel = label("Regie.Button.Camera");
 +
 +	connect(liveButton, &StudioLiveButton::clicked, main, &OBSBasic::StreamActionTriggered);
 +	connect(recordButton, &StudioRoundButton::clicked, main, &OBSBasic::RecordActionTriggered);
@@ -46686,6 +46763,18 @@ index 0000000..e1dd943
 +	const int side = qRound(std::clamp(large * kShare, 26.0, 96.0));
 +	const int size = qRound(large);
 +
++	/* What the small buttons are for, where there is room */
++	const auto place = [this](QLabel *label, const QWidget *button) {
++		const int height = label->sizeHint().height();
++		const int width = label->sizeHint().width();
++		const int left = std::clamp(button->geometry().center().x() - width / 2, 0,
++					    std::max(0, this->width() - width));
++		const int bottom = button->geometry().bottom() + 3 + height;
++		label->setGeometry(left, button->geometry().bottom() + 3, width, height);
++		label->setVisible(!button->isHidden() && button->width() >= 44 && width <= button->width() + 14 &&
++				  bottom <= (status->isHidden() ? this->height() : status->y() + 2));
++	};
++
 +	if (upright) {
 +		const int top = std::max(0, (h - size - side - 6) / 2);
 +		liveButton->setGeometry((w - size) / 2, top, size, size);
@@ -46696,6 +46785,8 @@ index 0000000..e1dd943
 +				x += side + 14;
 +			}
 +		}
++		place(recordLabel, recordButton);
++		place(cameraLabel, cameraButton);
 +		return;
 +	}
 +	const int gap = std::clamp((w - size - sideCount * side) / 4, 0, 6);
@@ -46706,6 +46797,8 @@ index 0000000..e1dd943
 +	}
 +	liveButton->setGeometry(x, (h - size) / 2, size, size);
 +	cameraButton->setGeometry(x + size + gap, (h - side) / 2, side, side);
++	place(recordLabel, recordButton);
++	place(cameraLabel, cameraButton);
 +}
 +
 +void StudioLivePanel::resizeEvent(QResizeEvent *event)
@@ -46841,10 +46934,10 @@ index 0000000..e1dd943
 +}
 diff --git a/frontend/widgets/StudioDeck.hpp b/frontend/widgets/StudioDeck.hpp
 new file mode 100644
-index 0000000..aa10667
+index 0000000..07be328
 --- /dev/null
 +++ b/frontend/widgets/StudioDeck.hpp
-@@ -0,0 +1,288 @@
+@@ -0,0 +1,290 @@
 +#pragma once
 +
 +#include <components/VolumeControl.hpp>
@@ -47075,6 +47168,8 @@ index 0000000..aa10667
 +	StudioRoundButton *recordButton;
 +	StudioRoundButton *cameraButton;
 +	QLabel *status;
++	QLabel *recordLabel;
++	QLabel *cameraLabel;
 +	bool live = false;
 +	bool recording = false;
 +	bool paused = false;
@@ -49148,10 +49243,11 @@ index 0000000..a639286
 +};
 diff --git a/frontend/widgets/TwitchChatPanel.cpp b/frontend/widgets/TwitchChatPanel.cpp
 new file mode 100644
-index 0000000..8f3b8fc
+index 0000000..dd5a9c4
 --- /dev/null
 +++ b/frontend/widgets/TwitchChatPanel.cpp
-@@ -0,0 +1,754 @@
+@@ -0,0 +1,759 @@
++#include "TwitchChatSwitch.hpp"
 +#include "TwitchEmotes.hpp"
 +#include "TwitchPanels.hpp"
 +
@@ -49865,6 +49961,10 @@ index 0000000..8f3b8fc
 +		rebuild();
 +	});
 +	addSizeActions(&menu);
++	if (TwitchChatSwitch::webAvailable()) {
++		menu.addSeparator();
++		menu.addAction(QTStr("Twitch.Web.Switch"), this, &TwitchChatPanel::webRequested, Qt::QueuedConnection);
++	}
 +	QWidget *button = qobject_cast<QWidget *>(sender());
 +	menu.exec(button ? button->mapToGlobal(QPoint(0, -menu.sizeHint().height())) : QCursor::pos());
 +}
@@ -49906,6 +50006,581 @@ index 0000000..8f3b8fc
 +	}
 +	popup->grid->setEmotes(list);
 +}
+diff --git a/frontend/widgets/TwitchChatSwitch.cpp b/frontend/widgets/TwitchChatSwitch.cpp
+new file mode 100644
+index 0000000..f698687
+--- /dev/null
++++ b/frontend/widgets/TwitchChatSwitch.cpp
+@@ -0,0 +1,502 @@
++#include "TwitchChatSwitch.hpp"
++
++#include "OBSBasic.hpp"
++#include "TwitchPanels.hpp"
++
++#ifdef BROWSER_AVAILABLE
++#include <browser-panel.hpp>
++#include <dialogs/TwitchConnect.hpp>
++#endif
++#include <utility/StudioColors.hpp>
++
++#include <qt-wrappers.hpp>
++
++#include <QDockWidget>
++#include <QHBoxLayout>
++#include <QJsonDocument>
++#include <QJsonObject>
++#include <QLabel>
++#include <QMenu>
++#include <QPushButton>
++#include <QRegularExpression>
++#include <QStackedWidget>
++#include <QTimer>
++#include <QVBoxLayout>
++
++#include "moc_TwitchChatSwitch.cpp"
++
++#ifdef BROWSER_AVAILABLE
++extern QCef *cef;
++#endif
++
++namespace {
++constexpr const char *kSection = "TwitchPanels";
++
++/* Gives the page of Twitch the colors of this program, by changing the colors that Twitch itself has defined. If Twitch
++ * renames one, it only looks different, everything still works. Also puts in the pictures of 7TV, BTTV and FFZ. Running
++ * it again only changes what is new. */
++constexpr const char *kPageScript = R"JS((function(config) {
++	if (!/(^|\.)twitch\.tv$/.test(location.hostname)) return;
++	var tell = function(text) { if (document.title !== text) document.title = text; };
++	var root = document.documentElement;
++	var variables = {
++		'background-base': config.panel, 'background-body': config.base, 'background-chat': config.base,
++		'background-social-column': config.base, 'background-chat-header': config.panel,
++		'background-chat-alt': config.panel, 'background-alt': config.panel, 'background-alt-2': config.panel,
++		'background-modal': config.panel, 'background-float': config.raised, 'background-input': config.field,
++		'background-input-focus': config.field, 'background-snackbar-info': config.raised,
++		'background-ftue-tooltip': config.raised, 'background-accent': config.deep,
++		'background-accent-alt': config.deep, 'background-accent-alt-2': config.deep,
++		'background-top-nav': config.deep, 'background-table-selected': config.deep,
++		'background-chat-line-mentioning': config.soft, 'background-chat-line-mentioned': config.soft,
++		'background-brand': config.accent, 'background-button': config.accent,
++		'background-button-brand': config.accent, 'background-button-hover': config.light,
++		'background-button-focus': config.light, 'background-button-active': config.light,
++		'background-button-primary-default': config.accent, 'background-button-primary-hover': config.light,
++		'background-button-primary-active': config.light, 'background-interactable-selected': config.accent,
++		'background-progress-status': config.accent, 'background-progress-countdown-status': config.accent,
++		'background-range-fill': config.accent, 'background-range-ms-thumb': config.accent,
++		'background-input-checked': config.accent, 'background-input-checkbox-checked': config.accent,
++		'background-input-checkbox-checked-hover': config.light,
++		'background-input-checkbox-checked-active': config.light,
++		'background-toggle-handle-checked': config.accent, 'background-toggle-handle-checked-hover': config.light,
++		'border-base': config.line, 'border-region': config.line, 'border-input': config.line,
++		'border-input-hover': config.muted, 'border-input-focus': config.accent, 'border-brand': config.accent,
++		'border-brand-decorative': config.accent, 'border-button': config.accent,
++		'border-button-focus': config.light, 'border-button-hover': config.light,
++		'border-button-active': config.light, 'border-interactable-selected': config.accent,
++		'border-input-checkbox-checked': config.accent, 'border-input-checkbox-focus': config.accent,
++		'border-toggle-checked': config.accent, 'border-toggle-checked-hover': config.light,
++		'border-toggle-focus': config.accent, 'border-tab-active': config.accent, 'border-tab-focus': config.light,
++		'border-tab-hover': config.light, 'border-range-handle': config.accent, 'border-quote': config.accent,
++		'border-whisper-incoming': config.accent,
++		'text-base': config.text, 'text-alt': config.text, 'text-alt-2': config.muted, 'text-brand': config.accent,
++		'text-link': config.accent, 'text-link-hover': config.light, 'text-link-active': config.light,
++		'text-link-focus': config.light, 'text-link-visited': config.accent,
++		'text-button-primary': config.ink, 'text-button-brand': config.ink, 'text-button': config.ink,
++		'text-button-hover': config.ink, 'text-button-focus': config.ink, 'text-button-active': config.ink,
++		'fill-base': config.text, 'fill-alt': config.text, 'fill-alt-2': config.muted, 'fill-brand': config.accent,
++		'fill-button-icon': config.text, 'accent': config.accent,
++		'background-scrollbar': 'rgba(255,255,255,.24)'
++	};
++	var css = ':root, html, .tw-root--theme-dark {';
++	for (var name in variables) css += '--color-' + name + ':' + variables[name] + ' !important;';
++	css += '}' +
++		'body, .stream-chat, .chat-room { background: linear-gradient(165deg, ' + config.glow + ', ' + config.base +
++		' 46%) fixed !important; }' +
++		'.stream-chat-header { background: transparent !important; border-bottom-color: ' + config.line + ' !important; }' +
++		'.chat-wysiwyg-input-box { border-radius: 12px !important; background: ' + config.field + ' !important; }' +
++		'.chat-wysiwyg-input-box:focus-within { box-shadow: 0 0 0 1px ' + config.accent + ', 0 0 16px ' + config.soft + ' !important; }' +
++		'[data-a-target="chat-send-button"] { border-radius: 12px !important; }' +
++		'.chat-line__message { border-radius: 9px; margin: 0 6px; padding-left: 10px !important; padding-right: 10px !important; }' +
++		'div:has(> [data-test-selector="user-notice-line"]), .user-notice-line, .chat-line__message--highlighted { border-radius: 9px !important;' +
++		' margin: 3px 6px !important; background: ' + config.soft + ' !important; }' +
++		'.chat-private-callout-queue__callout, .community-highlight-stack__card, .community-highlight,' +
++		' .pinned-chat__highlight-card { border-radius: 12px !important; overflow: hidden; }' +
++		'.community-highlight-stack__card:has([class*="hype-train"]) { box-shadow: 0 0 0 1px ' + config.accent +
++		', 0 0 18px ' + config.accent + ' !important; }' +
++		'::-webkit-scrollbar { width: 7px; height: 7px; } ::-webkit-scrollbar-button { display: none; }' +
++		'::-webkit-scrollbar-track { background: transparent; }' +
++		'::-webkit-scrollbar-thumb { background: rgba(255,255,255,.24); border-radius: 4px; }' +
++		'* { scrollbar-width: auto !important; scrollbar-color: auto !important; }' +
++		'.tw-transition-group :has([class*="channelLeaderboardHeader"]) { background: transparent !important; }' +
++		'.streamcore-emote { height: 2.2em; max-width: 100%; vertical-align: middle; margin: -.6em 0; display: inline-block; }' +
++		'.streamcore-done { display: none !important; }';
++	var style = document.getElementById('streamcore-style');
++	if (!style) {
++		style = document.createElement('style');
++		style.id = 'streamcore-style';
++		document.head.appendChild(style);
++	}
++	if (style.textContent !== css) style.textContent = css;
++
++	/* Twitch keeps its own text, a copy with pictures stands next to it */
++	var state = window.streamcoreChat;
++	if (!state) {
++		state = window.streamcoreChat = { emotes: {} };
++		state.show = function(part) {
++			if (part.classList.contains('streamcore-done') || part.closest('.streamcore-copy')) return;
++			var text = part.textContent;
++			var words = text.split(' ');
++			var own = function(word) { return Object.prototype.hasOwnProperty.call(state.emotes, word); };
++			if (!words.some(own)) return;
++			var copy = document.createElement('span');
++			copy.className = 'streamcore-copy';
++			words.forEach(function(word, index) {
++				if (index) copy.appendChild(document.createTextNode(' '));
++				if (!own(word)) {
++					copy.appendChild(document.createTextNode(word));
++					return;
++				}
++				var picture = document.createElement('img');
++				picture.className = 'streamcore-emote';
++				picture.alt = picture.title = word;
++				picture.src = state.emotes[word];
++				copy.appendChild(picture);
++			});
++			part.after(copy);
++			part.classList.add('streamcore-done');
++		};
++		state.scan = function(node) {
++			if (node.nodeType !== 1) return;
++			if (node.matches('.text-fragment')) state.show(node);
++			node.querySelectorAll('.text-fragment').forEach(state.show);
++		};
++		new MutationObserver(function(changes) {
++			changes.forEach(function(change) { change.addedNodes.forEach(state.scan); });
++		}).observe(document.body, { childList: true, subtree: true });
++		/* Only whether somebody is signed in, nothing of it leaves the page */
++		state.check = function() {
++			tell('streamcore-studio:chat:' + (/(?:^|; )auth-token=/.test(document.cookie) ? 'in' : 'out'));
++		};
++		setInterval(state.check, 2000);
++	}
++	state.emotes = config.emotes;
++	state.check();
++	state.scan(document.body);
++	root.style.colorScheme = 'dark';
++}))JS";
++
++const QString kSignedOut = QStringLiteral("streamcore-studio:chat:out");
++const QString kSignedIn = QStringLiteral("streamcore-studio:chat:in");
++
++QColor mixed(const QColor &a, const QColor &b, double share)
++{
++	const auto part = [share](int from, int to) {
++		return qRound(from + (to - from) * share);
++	};
++	return QColor(part(a.red(), b.red()), part(a.green(), b.green()), part(a.blue(), b.blue()));
++}
++
++bool isChannelName(const QString &name)
++{
++	static const QRegularExpression re(QStringLiteral("^[A-Za-z0-9_]{2,25}$"));
++	return re.match(name).hasMatch();
++}
++} // namespace
++
++TwitchChatSwitch::TwitchChatSwitch(OBSBasic *main_, TwitchHub *hub_) : QWidget(main_), main(main_), hub(hub_)
++{
++	config_set_default_bool(App()->GetUserConfig(), kSection, "ChatWeb", true);
++	config_set_default_bool(App()->GetUserConfig(), kSection, "ChatExtras", true);
++
++	own = new TwitchChatPanel(hub, this);
++	connect(own, &TwitchPanel::connectRequested, this, &TwitchChatSwitch::connectRequested);
++	connect(own, &TwitchChatPanel::webRequested, this, [this]() { setWeb(true); });
++
++	const auto signInButton = [this](QWidget *parent) {
++		QPushButton *button = new QPushButton(QTStr("Twitch.Web.SignIn"), parent);
++		button->setObjectName("webChatMain");
++		connect(button, &QPushButton::clicked, this, &TwitchChatSwitch::signIn);
++		return button;
++	};
++
++	intro = new QWidget(this);
++	QLabel *hint = new QLabel(QTStr("Twitch.Web.Intro"), intro);
++	hint->setWordWrap(true);
++	hint->setAlignment(Qt::AlignCenter);
++	QVBoxLayout *introLayout = new QVBoxLayout(intro);
++	introLayout->setContentsMargins(18, 12, 18, 12);
++	introLayout->setSpacing(12);
++	introLayout->addStretch(1);
++	introLayout->addWidget(hint);
++	introLayout->addWidget(signInButton(intro), 0, Qt::AlignCenter);
++	introLayout->addStretch(1);
++
++	page = new QWidget(this);
++	banner = new QWidget(page);
++	banner->setObjectName("webChatBanner");
++	banner->setAttribute(Qt::WA_StyledBackground);
++	QLabel *bannerText = new QLabel(QTStr("Twitch.Web.SignedOut"), banner);
++	bannerText->setWordWrap(true);
++	bannerText->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
++	QHBoxLayout *bannerLayout = new QHBoxLayout(banner);
++	bannerLayout->setContentsMargins(12, 6, 8, 6);
++	bannerLayout->addWidget(bannerText, 1);
++	bannerLayout->addWidget(signInButton(banner), 0, Qt::AlignVCenter);
++	banner->hide();
++	QVBoxLayout *pageLayout = new QVBoxLayout(page);
++	pageLayout->setContentsMargins(0, 0, 0, 0);
++	pageLayout->setSpacing(0);
++	pageLayout->addWidget(banner);
++
++	pages = new QStackedWidget(this);
++	pages->addWidget(own);
++	pages->addWidget(intro);
++	pages->addWidget(page);
++	pages->setMinimumSize(0, 0);
++	pages->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
++	QVBoxLayout *layout = new QVBoxLayout(this);
++	layout->setContentsMargins(0, 0, 0, 0);
++	layout->addWidget(pages);
++
++	/* Several changes at once lead to one */
++	later = new QTimer(this);
++	later->setSingleShot(true);
++	later->setInterval(50);
++	connect(later, &QTimer::timeout, this, &TwitchChatSwitch::refreshLook);
++
++	/* The browser can miss a new size while its window moves to another place, so it gets one more */
++	settle = new QTimer(this);
++	settle->setSingleShot(true);
++	settle->setInterval(350);
++	connect(settle, &QTimer::timeout, this, [this]() {
++		page->layout()->setContentsMargins(0, 0, 0, 1);
++		QTimer::singleShot(80, page, [this]() { page->layout()->setContentsMargins(0, 0, 0, 0); });
++	});
++
++	connect(hub, &TwitchHub::stateChanged, this, &TwitchChatSwitch::refresh);
++	connect(hub, &TwitchHub::extrasChanged, later, qOverload<>(&QTimer::start));
++	connect(App(), &OBSApp::StyleChanged, later, qOverload<>(&QTimer::start));
++	const auto setLive = [this](bool value) {
++		return [this, value]() {
++			live = value;
++			later->start();
++		};
++	};
++	connect(main, &OBSBasic::StreamingStarted, this, setLive(true));
++	connect(main, &OBSBasic::StreamingStopped, this, setLive(false));
++	later->start();
++}
++
++bool TwitchChatSwitch::webAvailable()
++{
++#ifdef BROWSER_AVAILABLE
++	return cef != nullptr;
++#else
++	return false;
++#endif
++}
++
++bool TwitchChatSwitch::webWanted()
++{
++	return webAvailable() && config_get_bool(App()->GetUserConfig(), kSection, "ChatWeb");
++}
++
++/* The channel of the connection, or the one of the page while there is no connection */
++QString TwitchChatSwitch::channelName() const
++{
++	config_t *config = App()->GetUserConfig();
++	const char *stored = config_get_string(config, kSection, "ChatChannel");
++	QString name = QString::fromUtf8(stored ? stored : "");
++	if (isChannelName(hub->login()) && hub->login() != name) {
++		name = hub->login();
++		config_set_string(config, kSection, "ChatChannel", QT_TO_UTF8(name));
++	}
++	return isChannelName(name) ? name : QString();
++}
++
++QString TwitchChatSwitch::script() const
++{
++	const StudioColors colors = live && StudioColors::enabled() ? StudioColors::get().onAir() : StudioColors::get();
++	const QColor &accent = colors.accent;
++	QJsonObject emotes;
++	if (config_get_bool(App()->GetUserConfig(), kSection, "ChatExtras")) {
++		for (const TwitchEmote &emote : hub->extraEmotes()) {
++			/* Those of the channel are first and win */
++			if (emote.url.startsWith("https://") && !emotes.contains(emote.name)) {
++				emotes[emote.name] = emote.url;
++			}
++		}
++	}
++	const QJsonObject values{
++		{"base", colors.base.name()},
++		{"glow", mixed(colors.base, colors.glowRight, 0.6).name()},
++		{"panel", mixed(colors.base, colors.third, 0.13).name()},
++		{"raised", mixed(colors.base, colors.third, 0.22).name()},
++		{"field", mixed(colors.base, colors.text, 0.10).name()},
++		{"deep", mixed(colors.base, accent, 0.32).name()},
++		{"soft", QString("rgba(%1,%2,%3,.16)").arg(accent.red()).arg(accent.green()).arg(accent.blue())},
++		{"accent", accent.name()},
++		{"light", accent.lighter(122).name()},
++		{"line", "rgba(255,255,255,.13)"},
++		{"text", colors.text.name()},
++		{"muted", colors.muted.name()},
++		{"ink", "#04141c"},
++		{"emotes", emotes},
++	};
++	return QString::fromUtf8(kPageScript) + "(" +
++	       QString::fromUtf8(QJsonDocument(values).toJson(QJsonDocument::Compact)) + ");";
++}
++
++void TwitchChatSwitch::refresh()
++{
++	if (closed) {
++		return;
++	}
++	if (!webWanted()) {
++		pages->setCurrentWidget(own);
++		return;
++	}
++#ifdef BROWSER_AVAILABLE
++	const QString name = channelName();
++	if (name.isEmpty()) {
++		pages->setCurrentWidget(intro);
++		return;
++	}
++	const std::string url = QString("https://www.twitch.tv/popout/%1/chat?darkpopout").arg(name).toStdString();
++	if (!web && isVisible()) {
++		/* Uses the same cookies as the other pages of Twitch */
++		web = cef->create_widget(page, url, nullptr);
++		if (!web) {
++			pages->setCurrentWidget(own);
++			return;
++		}
++		shownName = name;
++		web->setProperty("pageColor", StudioColors::get().base);
++		web->allowAllPopups(true);
++		web->setStartupScript(script().toStdString());
++		connect(
++			web, &QCefWidget::titleChanged, this,
++			[this](const QString &title) {
++				if (title == kSignedOut || title == kSignedIn) {
++					banner->setVisible(title == kSignedOut);
++				}
++			},
++			Qt::QueuedConnection);
++		page->layout()->addWidget(web);
++		static_cast<QVBoxLayout *>(page->layout())->setStretchFactor(web, 1);
++	} else if (web && shownName != name) {
++		shownName = name;
++		web->setURL(url);
++	}
++	pages->setCurrentWidget(page);
++#endif
++}
++
++void TwitchChatSwitch::refreshLook()
++{
++	if (closed) {
++		return;
++	}
++	const StudioColors &colors = StudioColors::get();
++	setStyleSheet(QString(R"(
++#webChatBanner { background: rgba(255,255,255,18); }
++QLabel { background: transparent; color: %1; }
++#webChatMain { background: %2; color: #04141C; font-weight: 600; border: none; border-radius: 12px; padding: 7px 14px; }
++#webChatMain:hover { background: %3; }
++)")
++			      .arg(colors.muted.name(), colors.accent.name(), colors.accent.lighter(118).name()));
++#ifdef BROWSER_AVAILABLE
++	if (web) {
++		const std::string text = script().toStdString();
++		web->setStartupScript(text);
++		web->executeJavaScript(text);
++	}
++#endif
++}
++
++void TwitchChatSwitch::setWeb(bool enabled)
++{
++	config_set_bool(App()->GetUserConfig(), kSection, "ChatWeb", enabled);
++	config_save_safe(App()->GetUserConfig(), "tmp", nullptr);
++#ifdef BROWSER_AVAILABLE
++	if (!enabled && web) {
++		/* Nothing may go on in the background */
++		delete web;
++		web = nullptr;
++		banner->hide();
++	}
++#endif
++	refresh();
++}
++
++void TwitchChatSwitch::fillMenu(QMenu *menu)
++{
++	const bool page = webWanted();
++	for (const bool enabled : {true, false}) {
++		QAction *action = menu->addAction(QTStr(enabled ? "Twitch.Web.Page" : "Twitch.Web.Own"));
++		action->setCheckable(true);
++		action->setChecked(page == enabled);
++		action->setEnabled(webAvailable());
++		connect(action, &QAction::triggered, this, [this, enabled]() { setWeb(enabled); });
++	}
++	if (!page) {
++		return;
++	}
++	menu->addSeparator();
++	QAction *extras = menu->addAction(QTStr("Twitch.Chat.Extras"));
++	extras->setCheckable(true);
++	extras->setChecked(config_get_bool(App()->GetUserConfig(), kSection, "ChatExtras"));
++	connect(extras, &QAction::triggered, this, [this](bool enabled) {
++		config_set_bool(App()->GetUserConfig(), kSection, "ChatExtras", enabled);
++		later->start();
++	});
++	menu->addAction(QTStr("Twitch.Web.Reload"), this, &TwitchChatSwitch::reload);
++	menu->addAction(QTStr("Twitch.Web.Account"), this, &TwitchChatSwitch::signIn);
++}
++
++void TwitchChatSwitch::signIn()
++{
++#ifdef BROWSER_AVAILABLE
++	if (!cef) {
++		return;
++	}
++	OBSBasic::InitBrowserPanelSafeBlock();
++	TwitchConnect dialog(main, true);
++	if (!dialog.valid() || dialog.exec() != QDialog::Accepted) {
++		return;
++	}
++	/* A connection knows the channel better, for example when a second account is used for writing */
++	if (channelName().isEmpty() || hub->login().isEmpty()) {
++		config_set_string(App()->GetUserConfig(), kSection, "ChatChannel", QT_TO_UTF8(dialog.name()));
++		config_save_safe(App()->GetUserConfig(), "tmp", nullptr);
++	}
++	reload();
++#endif
++}
++
++void TwitchChatSwitch::reload()
++{
++#ifdef BROWSER_AVAILABLE
++	const bool existed = web != nullptr;
++	refresh();
++	if (web && existed) {
++		web->reloadPage();
++	}
++#endif
++}
++
++void TwitchChatSwitch::shutdown()
++{
++	closed = true;
++#ifdef BROWSER_AVAILABLE
++	delete web;
++	web = nullptr;
++#endif
++}
++
++void TwitchChatSwitch::resizeEvent(QResizeEvent *event)
++{
++	QWidget::resizeEvent(event);
++	if (web) {
++		settle->start();
++	}
++}
++
++void TwitchChatSwitch::showEvent(QShowEvent *event)
++{
++	QWidget::showEvent(event);
++	if (web) {
++		settle->start();
++	}
++	QTimer::singleShot(0, this, &TwitchChatSwitch::refresh);
++}
++
++/* A closed window would keep its page running. Showing it loads the page again. */
++void TwitchChatSwitch::hideEvent(QHideEvent *event)
++{
++	QWidget::hideEvent(event);
++	QTimer::singleShot(0, this, [this]() {
++#ifdef BROWSER_AVAILABLE
++		QWidget *dock = parentWidget();
++		while (dock && !qobject_cast<QDockWidget *>(dock)) {
++			dock = dock->parentWidget();
++		}
++		if (web && dock && dock->isHidden()) {
++			web->closeBrowser();
++			banner->hide();
++		}
++#endif
++	});
++}
+diff --git a/frontend/widgets/TwitchChatSwitch.hpp b/frontend/widgets/TwitchChatSwitch.hpp
+new file mode 100644
+index 0000000..910fef5
+--- /dev/null
++++ b/frontend/widgets/TwitchChatSwitch.hpp
+@@ -0,0 +1,61 @@
++#pragma once
++
++#include <QColor>
++#include <QString>
++#include <QWidget>
++
++class OBSBasic;
++class QCefWidget;
++class QLabel;
++class QMenu;
++class QPushButton;
++class QStackedWidget;
++class QTimer;
++class TwitchChatPanel;
++class TwitchHub;
++
++/* The chat. Shows the chat page of Twitch in the colors of this program, because only that page can do everything that
++ * Twitch offers. The own chat is still there for everybody who prefers it. */
++class TwitchChatSwitch : public QWidget {
++	Q_OBJECT
++
++	OBSBasic *main;
++	TwitchHub *hub;
++	QStackedWidget *pages;
++	TwitchChatPanel *own;
++	QWidget *intro;
++	QWidget *page;
++	QWidget *banner;
++	QCefWidget *web = nullptr;
++	QTimer *later;
++	QTimer *settle;
++	QString shownName;
++	bool live = false;
++	bool closed = false;
++
++	QString channelName() const;
++	QString script() const;
++	void refresh();
++	void refreshLook();
++	void signIn();
++
++protected:
++	void resizeEvent(QResizeEvent *event) override;
++	void showEvent(QShowEvent *event) override;
++	void hideEvent(QHideEvent *event) override;
++
++public:
++	TwitchChatSwitch(OBSBasic *main, TwitchHub *hub);
++
++	static bool webAvailable();
++	static bool webWanted();
++	void setWeb(bool enabled);
++	void fillMenu(QMenu *menu);
++	/* After signing in to the page */
++	void reload();
++	/* Before the browser ends */
++	void shutdown();
++
++signals:
++	void connectRequested();
++};
 diff --git a/frontend/widgets/TwitchEmotes.cpp b/frontend/widgets/TwitchEmotes.cpp
 new file mode 100644
 index 0000000..1a6304e
@@ -51409,10 +52084,10 @@ index 0000000..4fec8f6
 +}
 diff --git a/frontend/widgets/TwitchPanels.hpp b/frontend/widgets/TwitchPanels.hpp
 new file mode 100644
-index 0000000..3e9cc52
+index 0000000..99e31ce
 --- /dev/null
 +++ b/frontend/widgets/TwitchPanels.hpp
-@@ -0,0 +1,250 @@
+@@ -0,0 +1,254 @@
 +#pragma once
 +
 +#include <utility/TwitchHub.hpp>
@@ -51544,6 +52219,10 @@ index 0000000..3e9cc52
 +
 +public:
 +	TwitchChatPanel(TwitchHub *hub, QWidget *parent);
++
++signals:
++	/* The page of Twitch is wanted instead */
++	void webRequested();
 +};
 +
 +class TwitchActivityPanel : public TwitchPanel {
@@ -102267,10 +102946,10 @@ index 59ac1c8..c513a46 100644
  Dialog.Alert="JavaScript Alert"
  Dialog.Confirm="JavaScript Confirm"
 diff --git a/plugins/obs-browser/panel/browser-panel.cpp b/plugins/obs-browser/panel/browser-panel.cpp
-index 707f43f..ca05337 100644
+index 707f43f..5ac484a 100644
 --- a/plugins/obs-browser/panel/browser-panel.cpp
 +++ b/plugins/obs-browser/panel/browser-panel.cpp
-@@ -316,6 +316,11 @@ void QCefWidgetInternal::unsetToplevelXdndProxy()
+@@ -316,16 +316,25 @@ void QCefWidgetInternal::unsetToplevelXdndProxy()
  
  void QCefWidgetInternal::Init()
  {
@@ -102279,9 +102958,35 @@ index 707f43f..ca05337 100644
 +		return;
 +	}
 +
++	/* Shown until the page has loaded, white unless the owner asks for another color */
++	const QColor pageColor = property("pageColor").value<QColor>();
++	const uint32_t background = pageColor.isValid() ? pageColor.rgba() : 0;
++
  #ifndef __APPLE__
  	WId handle = window->winId();
  	QSize size = this->size();
+ 	size *= devicePixelRatioF();
+ 	bool success = QueueCEFTask(
+-		[this, handle, size]()
++		[this, handle, size, background]()
+ #else
+ 	WId handle = winId();
+ 	bool success = QueueCEFTask(
+-		[this, handle]()
++		[this, handle, background]()
+ #endif
+ 		{
+ 			CefWindowInfo windowInfo;
+@@ -349,6 +358,9 @@ void QCefWidgetInternal::Init()
+ 				new QCefBrowserClient(this, script, allowAllPopups_);
+ 
+ 			CefBrowserSettings cefBrowserSettings;
++			if (background) {
++				cefBrowserSettings.background_color = background;
++			}
+ 			cefBrowser = CefBrowserHost::CreateBrowserSync(windowInfo, browserClient, url,
+ 								       cefBrowserSettings,
+ 								       CefRefPtr<CefDictionaryValue>(), rqc);
 diff --git a/plugins/obs-websocket/src/websocketserver/WebSocketServer.cpp b/plugins/obs-websocket/src/websocketserver/WebSocketServer.cpp
 index 42a0b28..7c3b4d9 100644
 --- a/plugins/obs-websocket/src/websocketserver/WebSocketServer.cpp
